@@ -314,16 +314,16 @@ export function makeRemoteDb(storage) {
     // accounts (admin): who may sign in, access requests, and the trail of changes. Not in the browser-only version.
     accounts: true,
     async usersList() { const out = await call("users_list"); return { users: out.users || [], emailInvites: !!out.emailInvites }; },
-    async userCreate(email, role) { return call("user_create", { email, role }); },
+    async userCreate(email, role, name) { return call("user_create", { email, role, name }); },
     async userTempPassword(id) { return call("user_temp_password", { id }); },
-    async userInvite(email, role) { return call("user_invite", { email, role }); },
+    async userInvite(email, role, name) { return call("user_invite", { email, role, name }); },
     async userSetRole(id, role) { return call("user_set_role", { id, role }); },
     async userSetDisabled(id, disabled) { return call("user_set_disabled", { id, disabled }); },
     async userSendReset(id) { return call("user_send_reset", { id }); },
     async requestsList() { const out = await call("requests_list"); return { requests: out.requests || [], schemaMissing: !!out.schemaMissing }; },
     async requestsRejectAll() { return call("requests_reject_all"); },
     async requestDecide(id, decision, role, mode) { return call("request_decide", { id, decision, role, mode }); },
-    async accountEvents() { return (await call("account_events")).events || []; },
+    async accountEvents() { const out = await call("account_events", { limit: 1000 }); return { events: out.events || [], retentionDays: Number(out.retentionDays) || 0 }; },
   };
 
   storage.hooks.signedIn = () => db.prefetch();

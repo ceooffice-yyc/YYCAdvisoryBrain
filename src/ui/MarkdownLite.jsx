@@ -1,0 +1,50 @@
+// A minimal, injection-safe renderer for AI answers: paragraphs, headings, bullet and numbered lists, **bold**, and (online research only) [W3] source tags.
+// It builds React elements only (never innerHTML), so model output can never inject markup. Moved here from ChatPanel.jsx so the online research box can use it too.
+
+/* [W3] becomes a small numbered link to online source 3. A tag with no matching source, or a link that is not http(s), is dropped, never shown as a dead number. */
+function renderInline(s, keyBase, sources) {
+  return String(s).split(/(\*\*[^*]+\*\*|\s?\[W\d+\])/g).map((p, i) => {
+    if (/^\*\*[^*]+\*\*$/.test(p)) return <strong key={keyBase + i}>{p.slice(2, -2)}</strong>;
+    const tag = /^\s?\[W(\d+)\]$/.exec(p);
+    if (!tag) return p;
+    const src = (sources || []).find((x) => x.n === Number(tag[1]));
+    if (!src || !/^https?:\/\//i.test(src.url)) return null;
+    return (
+      <a key={keyBase + i} className="yyc-wtag" href={src.url} target="_blank" rel="noopener noreferrer" title={`${src.title}${src.domain ? ` (${src.domain})` : ""}`} aria-label={`Online source ${src.n}: ${src.title}`}>{src.n}</a>
+    );
+  });
+}
+
+export function MarkdownLite({ text, sources }) {
+  const blocks = [];
+  let list = null;
+  const flush = () => { if (list) { blocks.push(list); list = null; } };
+  String(text || "").split(/\r?\n/).forEach((raw) => {
+    const line = raw.trimEnd();
+    const b = line.match(/^\s*[-*•]\s+(.*)$/);
+    const n = line.match(/^\s*(\d+)[.)]\s+(.*)$/);
+    if (b || n) {
+      const type = b ? "ul" : "ol";
+      if (!list || list.type !== type) { flush(); list = { type, start: n ? Number(n[1]) : 1, items: [] }; }
+      list.items.push(b ? b[1] : n[2]);
+      return;
+    }
+    flush();
+    if (!line.trim()) return;
+    const h = line.match(/^#{1,4}\s+(.*)$/);
+    blocks.push(h ? { type: "h", text: h[1] } : { type: "p", text: line });
+  });
+  flush();
+  return (
+    <div className="yyc-md">
+      {blocks.map((bl, i) => {
+        if (bl.type === "ul" || bl.type === "ol") {
+          const Tag = bl.type;
+          return <Tag key={i} start={bl.type === "ol" ? bl.start : undefined}>{bl.items.map((it, j) => <li key={j}>{renderInline(it, `${i}-${j}-`, sources)}</li>)}</Tag>;
+        }
+        if (bl.type === "h") return <div key={i} className="yyc-md-h">{renderInline(bl.text, `${i}-`, sources)}</div>;
+        return <p key={i}>{renderInline(bl.text, `${i}-`, sources)}</p>;
+      })}
+    </div>
+  );
+}

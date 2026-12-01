@@ -21,6 +21,8 @@ const SCREENS = {
   'recently deleted': async (page) => { await seed(page); await page.goto('/'); await unlockAdmin(page); await page.locator('.yyc-doc').filter({ hasText: 'Acme Bakery' }).locator('.yyc-icon-btn.is-danger').click(); await page.locator('.yyc-modal .yyc-btn-danger').click(); await page.getByRole('button', { name: 'Recently deleted' }).click(); await page.locator('.yyc-trash-row').waitFor(); },
   'delete question': async (page) => { await seed(page); await page.goto('/'); await unlockAdmin(page); await page.locator('.yyc-doc').filter({ hasText: 'Acme Bakery' }).locator('.yyc-icon-btn.is-danger').click(); await page.locator('.yyc-modal .yyc-btn-danger').waitFor(); },
   'search window': async (page) => { await seed(page); await page.goto('/'); await page.getByText('Acme Bakery').first().waitFor(); await page.getByRole('button', { name: 'Search the library' }).locator('visible=true').first().click(); await page.getByPlaceholder(/Jump to a material/).waitFor(); },
+  'users (people tab)': async (page) => { await signedInAs(page); await page.goto('/'); await page.locator('.yyc-doc').first().waitFor({ timeout: 15_000 }); await tabBtn(page, 'Users').click(); await page.getByRole('heading', { level: 1, name: 'Users' }).waitFor({ timeout: 15_000 }); },
+  'users (requests tab)': async (page) => { await SCREENS['users (people tab)'](page); await page.getByRole('tab', { name: /^Requests/ }).click(); await page.getByText('No requests are waiting.').waitFor(); },
   'not found': async (page) => { await page.goto('/no-such-page?stay'); await page.getByRole('heading', { level: 1, name: 'Page not found' }).waitFor(); },
 };
 
@@ -338,8 +340,8 @@ test('UI-03 a failed action on the Users screen shows its error as a toast, in v
   await page.locator('.yyc-doc').first().waitFor({ timeout: 15_000 });
   await page.locator('.yyc-botnav-item').filter({ hasText: 'Users' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible({ timeout: 15_000 });
-  await page.getByPlaceholder('name@company.com').fill('someone@yyc-example.test');
-  await page.getByRole('button', { name: 'Create account', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Create account', exact: true }).first().click(); // opens the pop-up
+  await page.locator('.yyc-modal').getByPlaceholder('name@company.com').fill('someone@yyc-example.test');
   await page.locator('.yyc-modal').getByRole('button', { name: 'Create account', exact: true }).click();
   const toast = page.getByRole('alert').filter({ hasText: 'already has an account' });
   await expect(toast).toBeVisible({ timeout: 10_000 });
@@ -466,8 +468,8 @@ test('SEC-07 when the server refuses an admin action, the screen checks the role
   await page.locator('.yyc-doc').first().waitFor({ timeout: 15_000 });
   await usersTab(page).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible({ timeout: 15_000 });
-  await page.getByPlaceholder('name@company.com').fill('someone@yyc-example.test');
-  await page.getByRole('button', { name: 'Create account', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Create account', exact: true }).first().click(); // opens the pop-up
+  await page.locator('.yyc-modal').getByPlaceholder('name@company.com').fill('someone@yyc-example.test');
   await page.locator('.yyc-modal').getByRole('button', { name: 'Create account', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'you are now a Viewer' })).toBeVisible({ timeout: 10_000 });
   await expect(usersTab(page)).toHaveCount(0);
@@ -702,44 +704,230 @@ test('UI-04 desktop: the left panel stays fixed in view while a long page scroll
 });
 
 
-/* The Activity table on the Users screen: who (name - id), what, when. All names are invented. */
+/* The Users screen: tabs, the Activity table (search, sort, filters, paging) and the Create account pop-up. All names are invented. */
+const AUDIT_ACTIONS = [
+  ['doc_delete', 'Acme Bakery turnaround', {}],
+  ['record_delete', 'Smart fees: raise prices.', { doc_title: 'Acme Bakery turnaround', count: 1 }],
+  ['doc_restore', 'Northwind Clinics', { records: 3 }],
+  ['role', 'lee@yyc-example.test', { role: 'admin' }],
+  ['doc_edit', 'Globex Furniture', { removed: 2 }],
+];
+function auditEvents() { // 57 entries in the last 57 hours, and 2 that are 200 days old
+  const now = Date.now();
+  const out = [];
+  for (let i = 0; i < 57; i++) {
+    const [action, target, detail] = AUDIT_ACTIONS[i % AUDIT_ACTIONS.length];
+    const who = i % 3 === 0 ? ['bala@yyc-example.test', 'Bala Raj'] : i % 3 === 1 ? ['amira.tan@yyc-example.test', 'Amira Tan'] : ['old.admin@yyc-example.test', ''];
+    out.push({ id: `e${i}`, at: new Date(now - (i + 1) * 3_600_000).toISOString(), actor: who[0], actorName: who[1], actorId: who[1] ? `id-${i}` : '', action, target, detail });
+  }
+  for (const k of [1, 2]) out.push({ id: `old${k}`, at: new Date(now - (200 + k) * 86_400_000).toISOString(), actor: 'bala@yyc-example.test', actorName: 'Bala Raj', actorId: 'id-b', action: 'gap_clear', target: null, detail: {} });
+  return out;
+}
+async function openUsers(page, tab) {
+  await page.goto('/');
+  await page.locator('.yyc-doc').first().waitFor({ timeout: 15_000 });
+  await page.locator('.yyc-botnav-item:visible, .yyc-nav-item:visible').filter({ hasText: 'Users' }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible({ timeout: 15_000 });
+  if (tab) await page.getByRole('tab', { name: new RegExp(`^${tab}`) }).click();
+}
+const usersApi = (page, handlers) => page.route('**/api/db', async (route) => {
+  if (route.request().method() !== 'POST') return route.fallback();
+  const body = route.request().postDataJSON() || {};
+  const h = handlers[body.op];
+  return h ? route.fulfill(h(body)) : route.fallback();
+});
+
 for (const [w, h] of [[375, 667], [1280, 800]]) {
-  test(`AUD-01 ${w}px: the Activity table shows the admin as "name - id", the action and the date`, async ({ browser }) => {
+  test(`AUD-01 ${w}px: the Activity table can be searched, sorted, filtered by action and date, and paged`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900 });
     const page = await ctx.newPage();
     await signedInAs(page);
-    const events = [
-      { id: 'e1', at: '2026-11-25T10:15:00.000Z', actor: 'amira.tan@yyc-example.test', actorName: 'Amira Tan', actorId: 'aaaa1111-2222-3333-4444-555566667777', action: 'role', target: 'lee@yyc-example.test', detail: { role: 'admin' } },
-      { id: 'e2', at: '2026-11-24T09:00:00.000Z', actor: 'amira.tan@yyc-example.test', actorName: 'Amira Tan', actorId: 'aaaa1111-2222-3333-4444-555566667777', action: 'doc_delete', target: 'Acme Bakery turnaround', detail: { id: 'd1' } },
-      { id: 'e3', at: '2026-11-23T08:00:00.000Z', actor: 'old.admin@yyc-example.test', actorName: '', actorId: '', action: 'disable', target: 'sam@yyc-example.test', detail: {} },
-    ];
-    await page.route('**/api/db', async (route) => {
-      if (route.request().method() === 'POST' && (route.request().postDataJSON() || {}).op === 'account_events') return route.fulfill({ json: { events } });
-      return route.fallback();
-    });
-    await page.goto('/');
-    await page.locator('.yyc-doc').first().waitFor({ timeout: 15_000 });
-    await page.locator('.yyc-botnav-item:visible, .yyc-nav-item:visible').filter({ hasText: 'Users' }).first().click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole('button', { name: /^Activity \(3\)/ }).click();
-    const table = page.locator('table.yyc-audit');
-    await expect(table.locator('thead th')).toHaveText(['Admin (name - id)', 'Action', 'Details', 'Date']);
-    const rows = table.locator('tbody tr');
-    await expect(rows).toHaveCount(3);
-    await expect(rows.nth(0).locator('td').nth(0)).toHaveText('Amira Tan - aaaa1111');
-    await expect(rows.nth(0).locator('td').nth(1)).toHaveText('Changed a role');
-    await expect(rows.nth(0).locator('td').nth(2)).toHaveText('lee@yyc-example.test as admin');
-    await expect(rows.nth(1).locator('td').nth(1)).toHaveText('Deleted a material');
-    await expect(rows.nth(1).locator('td').nth(2)).toHaveText('Acme Bakery turnaround');
-    await expect(rows.nth(2).locator('td').nth(0)).toHaveText('old.admin@yyc-example.test'); // no account any more: the email only
-    expect(await rows.nth(0).locator('td').nth(3).innerText()).toMatch(/2026|25/); // a real date, not "never"
-    expect(await rows.nth(0).locator('td').nth(0).getAttribute('title')).toContain('aaaa1111-2222-3333-4444-555566667777'); // the full id is in the tooltip
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w); // the table scrolls inside its own box, never the page
-    for (const theme of ['light', 'dark']) { // readable and usable by keyboard and screen reader in both themes
+    await usersApi(page, { account_events: () => ({ json: { events: auditEvents(), retentionDays: 365 } }) });
+    await openUsers(page, 'Activity');
+    const rows = page.locator('table.yyc-audit tbody tr');
+    const count = page.locator('.yyc-audit-count');
+    const search = page.getByRole('searchbox', { name: 'Search the activity' });
+
+    // by default the last 90 days: the 2 old entries are hidden, 25 rows are shown
+    await expect(count).toHaveText('Showing 1-25 of 57 (59 in total)');
+    await expect(rows).toHaveCount(25);
+    await expect(rows.first().locator('td').nth(3)).toHaveText('Acme Bakery turnaround'); // newest first
+    await expect(rows.first().locator('td').nth(2)).toHaveText('Deleted a material');
+    await expect(rows.first().locator('td').nth(1)).toContainText('Bala Raj');
+    await expect(page.getByText('Entries are kept for 1 year')).toBeVisible();
+
+    // search: a person, an action or a word in the details; an empty result says so
+    await search.fill('northwind');
+    await expect(count).toHaveText('Showing 1-11 of 11 (59 in total)');
+    await search.fill('amira');
+    await expect(rows.first().locator('td').nth(1)).toContainText('Amira Tan');
+    await search.fill('zzzz-nothing');
+    await expect(page.getByText('Nothing matches.')).toBeVisible();
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(count).toHaveText('Showing 1-25 of 57 (59 in total)');
+
+    // the action filter
+    await page.getByLabel('Action', { exact: true }).selectOption({ label: 'Deleted a strategy' });
+    await expect(count).toHaveText('Showing 1-12 of 12 (59 in total)');
+    expect(await rows.locator('.yyc-audit-badge').allTextContents()).toEqual(Array(12).fill('Deleted a strategy'));
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+
+    // the date filter: everything kept brings the 2 old entries back; a custom range can be typed
+    await page.getByLabel('Date', { exact: true }).selectOption({ label: 'Everything kept' });
+    await expect(count).toHaveText('Showing 1-25 of 59');
+    await page.getByLabel('Date', { exact: true }).selectOption({ label: 'Pick dates…' });
+    const day = (d) => new Date(Date.now() - d * 86_400_000).toISOString().slice(0, 10);
+    await page.getByLabel('From', { exact: true }).fill(day(210));
+    await page.getByLabel('To', { exact: true }).fill(day(190));
+    await expect(count).toHaveText('Showing 1-2 of 2 (59 in total)');
+    await expect(rows.first().locator('td').nth(2)).toHaveText('Cleared the gap log');
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+
+    // paging and rows per page
+    await page.getByLabel('Rows per page').selectOption('10');
+    await expect(rows).toHaveCount(10);
+    await expect(page.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(count).toHaveText('Showing 11-20 of 57 (59 in total)');
+    await expect(page.getByText('Page 2 of 6')).toBeVisible();
+    await search.fill('role'); // a new search goes back to the first page
+    await expect(page.getByText(/^Page 1 of /)).toBeVisible();
+    await search.fill('');
+
+    if (w >= 900) {
+      // a real table: click a header to sort, again to reverse, and the header says which way (aria-sort)
+      const th = (name) => page.locator('table.yyc-audit thead th').filter({ has: page.getByRole('button', { name, exact: true }) });
+      await page.getByRole('button', { name: 'Person', exact: true }).click();
+      await expect(th('Person')).toHaveAttribute('aria-sort', 'ascending');
+      await expect(rows.first().locator('td').nth(1)).toContainText('Amira Tan');
+      await page.getByRole('button', { name: 'Person', exact: true }).click();
+      await expect(th('Person')).toHaveAttribute('aria-sort', 'descending');
+      await expect(rows.first().locator('td').nth(1)).toContainText('old.admin@yyc-example.test');
+      await page.getByRole('button', { name: 'Date', exact: true }).click(); // after another column, Date starts at newest first again
+      await expect(th('Date')).toHaveAttribute('aria-sort', 'descending');
+      await expect(rows.first().locator('td').nth(3)).toHaveText('Acme Bakery turnaround');
+      await page.getByRole('button', { name: 'Date', exact: true }).click(); // and again: oldest first
+      await expect(th('Date')).toHaveAttribute('aria-sort', 'ascending');
+      await expect(rows.first().locator('td').nth(3)).toContainText('Smart fees');
+    } else {
+      // on a phone each row is a card, the sort is a drop-down, and the page never scrolls sideways
+      await expect(page.locator('table.yyc-audit thead')).toBeHidden();
+      await page.getByLabel('Sort', { exact: true }).selectOption({ label: 'Oldest first' });
+      await expect(rows.first().locator('td').nth(3)).toContainText('Smart fees');
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
+    for (const theme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: theme });
-      const scan = await new AxeBuilder({ page }).include('.yyc-audit-wrap').analyze();
+      const scan = await new AxeBuilder({ page }).include('.yyc-audit-card').analyze();
       expect(scan.violations.map((v) => `${v.id}: ${v.nodes.length}`), theme).toEqual([]);
     }
     await ctx.close();
   });
 }
+
+test('AUD-02 an empty trail says so, and the tabs show the counts and move with the arrow keys', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  await signedInAs(page);
+  await usersApi(page, {
+    account_events: () => ({ json: { events: [], retentionDays: 365 } }),
+    requests_list: () => ({ json: { requests: [{ id: 'q1', email: 'new.person@yyc-example.test', name: 'New Person', status: 'pending', requested_at: '2026-11-18T00:00:00Z' }, { id: 'q2', email: 'second@yyc-example.test', name: 'Second', status: 'pending', requested_at: '2026-11-19T00:00:00Z' }], schemaMissing: false } }),
+  });
+  await openUsers(page);
+  await expect(page.getByRole('tab', { name: /^Requests/ })).toContainText('2');
+  await expect(page.getByRole('tab', { name: /^People/ })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: /^People/ }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: /^Requests/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('New Person')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByText('No activity has been recorded yet.')).toBeVisible();
+  await ctx.close();
+});
+
+for (const [w, h] of [[375, 667], [1280, 800]]) {
+  test(`AUD-03 ${w}px: Create account opens a pop-up that sends the email, name and role, shows the one-time password, and keeps itself open on an error`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900 });
+    const page = await ctx.newPage();
+    await signedInAs(page);
+    const sent = [];
+    let fail = false;
+    await usersApi(page, { user_create: (b) => { sent.push(b); return fail ? { status: 409, json: { error: 'That person already has an account.' } } : { json: { email: b.email, role: b.role, password: 'abcd-efgh-jkmn-pqrs' } }; } });
+    await openUsers(page);
+    await expect(page.getByPlaceholder('name@company.com')).toHaveCount(0); // the form is no longer sitting on the page
+    const open = () => page.getByRole('button', { name: 'Create account', exact: true }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Create an account' });
+
+    await open();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByPlaceholder('name@company.com')).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Create account', exact: true })).toBeDisabled(); // nothing typed yet
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    await open();
+    await dialog.getByPlaceholder('name@company.com').fill('new.person@yyc-example.test');
+    await dialog.getByPlaceholder('e.g. Amira Tan').fill('  New Person ');
+    await dialog.getByLabel('Admin').check();
+    await expect(dialog.getByText('As an admin they can add, edit and delete')).toBeVisible();
+    for (const theme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: theme });
+      const scan = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+      expect(scan.violations.map((v) => `${v.id}: ${v.nodes.length}`), theme).toEqual([]);
+    }
+    fail = true; // the first try is refused: the reason is a toast and the pop-up stays, with what was typed
+    await dialog.getByRole('button', { name: 'Create account', exact: true }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'already has an account' })).toBeVisible({ timeout: 10_000 });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByPlaceholder('name@company.com')).toHaveValue('new.person@yyc-example.test');
+    fail = false;
+    await dialog.getByRole('button', { name: 'Create account', exact: true }).click();
+    await expect(page.getByText('abcd-efgh-jkmn-pqrs')).toBeVisible({ timeout: 10_000 }); // the one-time password window
+    await expect(dialog).toHaveCount(0);
+    expect(sent).toHaveLength(2); // the refused try and the one that worked
+    expect(sent.at(-1)).toMatchObject({ op: 'user_create', email: 'new.person@yyc-example.test', role: 'admin', name: 'New Person' });
+    await ctx.close();
+  });
+}
+
+test('AUD-04 when the server sends invite emails the pop-up offers both ways in, and Send invite uses the invite operation', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  await signedInAs(page);
+  const sent = [];
+  await usersApi(page, {
+    users_list: () => ({ json: { users: [], emailInvites: true } }),
+    user_invite: (b) => { sent.push(b); return { json: { email: b.email, role: b.role } }; },
+  });
+  await openUsers(page);
+  await page.getByRole('button', { name: 'Create account', exact: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Create an account' });
+  await expect(dialog.getByLabel('Send an invite email')).toBeChecked(); // the default when email is on
+  await expect(dialog.getByLabel('Temporary password')).not.toBeChecked();
+  await dialog.getByPlaceholder('name@company.com').fill('invitee@yyc-example.test');
+  await dialog.getByRole('button', { name: 'Send invite', exact: true }).click();
+  await expect(page.getByText('Invite sent')).toBeVisible({ timeout: 10_000 });
+  await expect(dialog).toHaveCount(0);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ op: 'user_invite', email: 'invitee@yyc-example.test', role: 'viewer' });
+  await ctx.close();
+});
+
+test('AUD-05 an online search by anyone is on the Activity table with the company and the issue, and a "Person" column', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  await signedInAs(page);
+  const now = Date.now();
+  const events = [
+    { id: 'w1', at: new Date(now - 3_600_000).toISOString(), actor: 'viewer.one@yyc-example.test', actorName: 'Viewer One', actorId: 'id-v', action: 'web_search', target: 'Acme Bakery Sdn Bhd', detail: { issue: 'cash flow problem', status: 'ok', sources: 9 } },
+    { id: 'w2', at: new Date(now - 7_200_000).toISOString(), actor: 'viewer.one@yyc-example.test', actorName: 'Viewer One', actorId: 'id-v', action: 'web_search', target: null, detail: { issue: 'slow stock', status: 'unavailable' } },
+  ];
+  await usersApi(page, { account_events: () => ({ json: { events, retentionDays: 365 } }) });
+  await openUsers(page, 'Activity');
+  await expect(page.locator('table.yyc-audit thead th').nth(1)).toHaveText(/Person/);
+  const rows = page.locator('table.yyc-audit tbody tr');
+  await expect(rows.nth(0).locator('td').nth(2)).toHaveText('Searched online');
+  await expect(rows.nth(0).locator('td').nth(3)).toHaveText('Acme Bakery Sdn Bhd (cash flow problem)');
+  await expect(rows.nth(1).locator('td').nth(3)).toHaveText('no company named (slow stock) - unavailable');
+  await ctx.close();
+});

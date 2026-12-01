@@ -1,7 +1,9 @@
 // POST /api/ask: the hosted Ask the Brain. Shared by the Express server (server/index.js) and the Vercel function (api/ask.js).
 //
 //   request   { question, history: [{ role: "user" | "ai", text }], taggedIds: [documentId] }       Authorization: Bearer <Supabase session>
-//   response  200 { kind, answerable, text, citations, evidence, closest, retrieved, unsupportedFigures, uncited, notes, logId, gapLogged }
+//             optional online research (the "Search online" switch): web: true, and for "Wrong company?": webOnly: true, company: "<name>", internal: "<the library answer>"
+//   response  200 { kind, answerable, text, citations, evidence, closest, retrieved, unsupportedFigures, uncited, notes, logId, gapLogged, web? }
+//             web = { status: ok | partial | unavailable | skipped | off | limited, company, issue, snapshot, solutions, sources, queries, notes, ... }  (see server/ask/web.js)
 //             400 bad request | 401/403 not signed in / not allowed | 429 rate limited ({ kind, waitSec }) | 502/503/504 a service problem
 //
 // Who may ask: any signed-in person (guests cannot: every question costs AI tokens). Each person is limited to ASK_RATE_PER_MIN questions
@@ -10,7 +12,9 @@
 import { authenticate } from '../auth.js';
 import { dbConfigured, getClient } from '../db.js';
 import { makeLlm, LlmError } from './llm.js';
-import { runAsk, AskError } from './pipeline.js';
+import { runAsk, AskError, formatHistory } from './pipeline.js';
+import { webEnabled, startOnline, finishOnline, plainProblem } from './web.js';
+import { logEvent } from '../accounts.js';
 import { makeServerDeps } from './serverDeps.js';
 import { hit, waitFor, limitKey, clientIp } from '../rateLimit.js';
 
@@ -29,8 +33,9 @@ function rateLimited(userId, now, perMinute) {
 }
 
 /* Only what the screen needs: the trace stays on the server (in ask_log). */
-export function clientResult(r, rec = {}) {
+export function clientResult(r, rec = {}, web = null) {
   return {
+    ...(web ? { web } : {}),
     logId: rec.logId || null,
     gapLogged: !!rec.gapLogged,
     kind: r.kind, answerable: r.answerable, text: r.text,
@@ -39,6 +44,7 @@ export function clientResult(r, rec = {}) {
   };
 }
 
+const WEB_ONLY = { kind: 'web', answerable: true, text: '', citations: [], evidence: [], closest: null, retrieved: [], unsupportedFigures: [], uncited: false, notes: {}, trace: {} };
 const withTimeout = (promise, ms) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new AskError('timeout', 'The answer took too long.')), ms))]);
 
 /* Writes the ask log row and, for a question the library could not answer, the Gap list entry. The two are independent and both
@@ -102,6 +108,11 @@ export async function handleAsk(req, opts = {}) {
     .filter((m) => m && typeof m.text === 'string').map((m) => ({ role: m.role === 'user' ? 'user' : 'ai', text: m.text.slice(0, 1500) }));
   const taggedIds = (Array.isArray(body.taggedIds) ? body.taggedIds : []).filter((i) => typeof i === 'string' && i.length <= 100).slice(0, 5);
 
+  const wantWeb = body.web === true;
+  const webOnly = wantWeb && body.webOnly === true; // "Wrong company?": only the online part again, not the library answer
+  const company = typeof body.company === 'string' ? body.company.slice(0, 120) : '';
+  const internalText = typeof body.internal === 'string' ? body.internal.slice(0, 4000) : '';
+
   const perMinute = Number(env.ASK_RATE_PER_MIN) > 0 ? Number(env.ASK_RATE_PER_MIN) : 20;
   const wait = rateLimited(user.id || user.email, now(), perMinute);
   if (wait) return json(429, { error: `You are asking very quickly. Please wait ${wait}s.`, kind: 'user_rate', waitSec: wait }, { 'Retry-After': String(wait) });
@@ -109,10 +120,31 @@ export async function handleAsk(req, opts = {}) {
   const sb = opts.sb || getClient(env);
   const llm = opts.llm || makeLlm({ env });
   const deps = (opts.makeDeps || makeServerDeps)(sb, env, llm);
+
+  // Online research (only when the person switched it on): it starts now and runs while the library answer is written.
+  let web = null;      // what the screen is told when it did not run (off, over the limit)
+  let online = null;   // the running research
+  if (wantWeb && !(opts.webEnabled || webEnabled)(env)) web = { status: 'off', notes: ['Online research is not switched on for this server.'] };
+  else if (wantWeb) {
+    const perHour = Number(env.WEB_ASK_PER_HOUR) > 0 ? Number(env.WEB_ASK_PER_HOUR) : 20;
+    const waitW = hit('ask-web', user.id || user.email, perHour, 3_600_000, now());
+    if (waitW) web = { status: 'limited', notes: [`You have used your online research for this hour. Try again in about ${Math.max(1, Math.ceil(waitW / 60))} min.`] };
+    else online = startOnline({ question, history: formatHistory(history), company, env, llm, fetchImpl: opts.fetchImpl, sleep: opts.sleep, now });
+  }
+  if (online) online.catch(() => {}); // it never rejects; this only guarantees nothing is left unhandled if the answer below fails
+
   try {
-    const result = await withTimeout(runAsk({ question, history, taggedIds }, { ...deps, now }), TIMEOUT_MS);
-    const rec = result.kind === 'greeting' ? {} : await recordAsk(sb, env, user, question, result, null, now); // a "hello" is not worth a row
-    return json(200, clientResult(result, rec));
+    const result = webOnly ? { ...WEB_ONLY } : await withTimeout(runAsk({ question, history, taggedIds }, { ...deps, now }), TIMEOUT_MS);
+    if (online) {
+      try { web = await finishOnline(await online, { internalText: webOnly ? internalText : result.text }); }
+      catch (e) { console.error('online research failed:', e && e.message); web = { status: 'unavailable', notes: [plainProblem('unexpected')] }; }
+      // who researched what is on the Activity trail (what was sent is the company, the issue, the country and the industry: never the question)
+      const f = web.company || {};
+      await logEvent(sb, user.email, 'web_search', f.asked || null, { issue: web.issue || null, status: web.status, sources: (web.sources || []).length, model: web.model || null, ms: web.ms || null });
+    }
+    if (web && web.status && result.trace) result.trace = { ...result.trace, web: { status: web.status, company: web.company && web.company.asked, sources: (web.sources || []).length, model: web.model } };
+    const rec = result.kind === 'greeting' || webOnly ? {} : await recordAsk(sb, env, user, question, result, null, now); // a "hello" is not worth a row
+    return json(200, clientResult(result, rec, web));
   } catch (e) {
     const kind = e instanceof LlmError || e instanceof AskError ? e.kind : 'internal';
     await recordAsk(sb, env, user, question, null, `${kind}: ${e.message}`, now);

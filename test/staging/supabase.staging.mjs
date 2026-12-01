@@ -138,7 +138,7 @@ test('staging: a strategy deleted on its own is listed and restored, and needs i
   assert.equal((await call(S.adminToken, { op: 'doc_restore', id: S.docId })).status, 200);
 });
 
-test('staging: the Activity trail names the admin (name and id) for role changes, deletes and restores', { skip }, async () => {
+test('staging: the Activity trail names the admin name for role changes, deletes and restores', { skip }, async () => {
   const events = (await call(S.adminToken, { op: 'account_events', limit: 100 })).body.events;
   const mine = events.filter((e) => e.actor === S.admin.email);
   const actions = new Set(mine.map((e) => e.action));

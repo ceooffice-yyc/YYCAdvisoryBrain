@@ -94,12 +94,87 @@ export function GlobalStyles() {
       .yyc-stat-icon.is-green { background: ${P.greenSoft}; color: ${P.greenText}; }
       .yyc-stat-label { font-size: 11.5px; color: ${P.sub}; font-weight: 650; letter-spacing: .00em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .yyc-stat-col { flex: 1 0 auto; }
-      .yyc-audit-wrap { overflow-x: auto; border-top: 1px solid ${P.line}; }
-      .yyc-audit { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.45; min-width: 640px; }
-      .yyc-audit th { text-align: left; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: ${P.sub}; background: ${P.wash}; padding: 9px 14px; white-space: nowrap; }
-      .yyc-audit td { padding: 9px 14px; border-top: 1px solid ${P.line}; vertical-align: top; overflow-wrap: anywhere; }
-      .yyc-audit tbody tr:first-child td { border-top: 0; }
-      .yyc-audit-date { white-space: nowrap; color: ${P.sub}; }
+      /* Users screen: the tabs, the Activity table and the Create account pop-up */
+      .yyc-tabs { display: flex; gap: 4px; border-bottom: 1px solid ${P.line}; margin: 0 0 16px; overflow-x: auto; scrollbar-width: none; }
+      .yyc-tab { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none; color: ${P.sub}; font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; white-space: nowrap; border-radius: 8px 8px 0 0; }
+      .yyc-tab:hover { color: ${P.ink}; background: ${P.wash}; }
+      .yyc-tab.is-on { color: ${P.crimsonText}; border-bottom-color: ${P.crimson}; }
+      .yyc-tab-count { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: ${P.wash}; color: ${P.sub}; font-size: 11.5px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+      .yyc-tab.is-on .yyc-tab-count { background: ${P.crimsonSoft}; color: ${P.crimsonText}; }
+      .yyc-tab-count.is-alert { background: ${P.goldSoft}; color: ${P.goldText}; }
+
+      .yyc-audit-card { background: ${P.card}; border: 1px solid ${P.line}; border-radius: 14px; box-shadow: ${P.s1}; padding: 14px; margin-bottom: 16px; }
+      .yyc-audit-empty { background: ${P.card}; border: 1px dashed ${P.lineDark}; border-radius: 12px; padding: 28px 18px; text-align: center; color: ${P.sub}; font-size: 13.5px; margin: 8px 0; }
+      .yyc-audit-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 12px; }
+      .yyc-audit-search { position: relative; flex: 1 1 260px; min-width: 200px; color: ${P.faint}; }
+      .yyc-audit-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+      .yyc-audit-search .yyc-input { padding-left: 34px; }
+      .yyc-audit-field { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; font-weight: 650; color: ${P.sub}; }
+      .yyc-audit-field .yyc-input { width: auto; min-width: 140px; padding: 9px 10px; }
+      .yyc-audit-sortsel { display: none; }
+      .yyc-audit-clear { padding: 9px 12px; font-size: 13px; }
+      .yyc-audit-wrap { overflow: auto; max-height: 68vh; border: 1px solid ${P.lineDark}; border-radius: 10px; }
+      .yyc-audit { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; line-height: 1.45; min-width: 720px; }
+      .yyc-audit th { position: sticky; top: 0; z-index: 1; text-align: left; padding: 0; background: ${P.wash}; border-bottom: 2px solid ${P.lineDark}; border-right: 1px solid ${P.line}; white-space: nowrap; }
+      .yyc-audit th:last-child, .yyc-audit td:last-child { border-right: 0; }
+      .yyc-audit-sort { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 10px 14px; border: 0; background: none; color: ${P.ink}; font: inherit; font-size: 12px; font-weight: 750; letter-spacing: .03em; text-transform: uppercase; cursor: pointer; text-align: left; }
+      .yyc-audit-sort:hover { background: rgba(var(--brand-rgb), .08); }
+      .yyc-audit-arrow { font-size: 10px; color: ${P.faint}; }
+      .yyc-audit th[aria-sort="ascending"] .yyc-audit-arrow, .yyc-audit th[aria-sort="descending"] .yyc-audit-arrow { color: ${P.crimsonText}; }
+      .yyc-audit td { padding: 10px 14px; border-bottom: 1px solid ${P.line}; border-right: 1px solid ${P.line}; vertical-align: top; overflow-wrap: anywhere; }
+      .yyc-audit tbody tr:nth-child(even) td { background: color-mix(in srgb, ${P.wash} 55%, transparent); }
+      .yyc-audit tbody tr:hover td { background: rgba(var(--brand-rgb), .07); }
+      .yyc-audit tbody tr:last-child td { border-bottom: 0; }
+      .yyc-audit td small { display: block; color: ${P.faint}; font-size: 11.5px; margin-top: 1px; }
+      .yyc-audit-date { white-space: nowrap; width: 1%; }
+      .yyc-audit-who { font-weight: 650; }
+      .yyc-audit-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; background: ${P.wash}; color: ${P.sub}; border: 1px solid ${P.line}; }
+      .yyc-audit-badge.is-danger { background: ${P.redSoft}; color: ${P.redText}; border-color: transparent; }
+      .yyc-audit-badge.is-good { background: ${P.greenSoft}; color: ${P.greenText}; border-color: transparent; }
+      .yyc-audit-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 12px; font-size: 13px; color: ${P.sub}; }
+      .yyc-audit-rows { display: inline-flex; align-items: center; gap: 8px; }
+      .yyc-audit-rows .yyc-input { width: auto; padding: 6px 8px; }
+      .yyc-audit-pager { display: inline-flex; align-items: center; gap: 10px; }
+      .yyc-audit-pager .yyc-btn-secondary { padding: 6px 12px; font-size: 13px; }
+      .yyc-audit-note { font-size: 12px; margin-top: 10px; }
+
+      .yyc-create { width: 520px; max-width: 100%; padding: 24px; }
+      .yyc-create-title { margin: 0 0 4px; font-size: 18px; font-weight: 800; color: ${P.title}; }
+      .yyc-create-sub { margin: 0 0 16px; font-size: 13.5px; line-height: 1.5; color: ${P.sub}; }
+      .yyc-create-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; font-size: 13px; font-weight: 650; color: ${P.ink}; }
+      .yyc-create-field i { color: ${P.redText}; font-style: normal; }
+      .yyc-create-field em { font-style: normal; font-weight: 500; color: ${P.faint}; }
+      .yyc-create-field small { font-size: 12px; font-weight: 500; color: ${P.faint}; }
+      .yyc-create-group { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
+      .yyc-create-group legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 650; color: ${P.ink}; }
+      .yyc-opt-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .yyc-opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid ${P.lineDark}; border-radius: 10px; background: ${P.card}; cursor: pointer; }
+      .yyc-opt input { margin-top: 3px; accent-color: ${P.crimson}; flex-shrink: 0; }
+      .yyc-opt b { display: block; font-size: 13.5px; color: ${P.ink}; }
+      .yyc-opt small { display: block; font-size: 12px; line-height: 1.4; color: ${P.sub}; margin-top: 2px; }
+      .yyc-opt.is-on { border-color: ${P.crimson}; background: ${P.crimsonSoft}; }
+      .yyc-opt:focus-within { box-shadow: ${P.focus}; }
+      .yyc-create-note { margin: 0 0 16px; font-size: 12.5px; line-height: 1.5; color: ${P.sub}; }
+      .yyc-create-actions { display: flex; gap: 8px; justify-content: flex-end; }
+      @media (max-width: 640px) {
+        .yyc-opt-group { grid-template-columns: 1fr; }
+        .yyc-create { padding: 18px; }
+        .yyc-create-actions .yyc-btn-primary, .yyc-create-actions .yyc-btn-secondary { flex: 1; justify-content: center; }
+        .yyc-audit-card { padding: 10px; }
+        .yyc-audit-sortsel { display: flex; }
+        .yyc-audit-field, .yyc-audit-field .yyc-input { flex: 1 1 140px; min-width: 0; width: 100%; }
+        .yyc-audit-wrap { max-height: none; border: 0; overflow: visible; }
+        .yyc-audit { min-width: 0; display: block; }
+        .yyc-audit thead { display: none; }
+        .yyc-audit tbody { display: grid; gap: 10px; }
+        .yyc-audit tr { display: block; border: 1px solid ${P.lineDark}; border-radius: 10px; overflow: hidden; background: ${P.card}; }
+        .yyc-audit td, .yyc-audit tbody tr:nth-child(even) td { display: grid; grid-template-columns: 78px 1fr; gap: 8px; border-right: 0; background: transparent; padding: 8px 12px; width: auto; white-space: normal; }
+        .yyc-audit td::before { content: attr(data-label); font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .03em; color: ${P.faint}; padding-top: 1px; }
+        .yyc-audit td:last-child { border-bottom: 0; }
+        .yyc-audit tbody tr:last-child td { border-bottom: 1px solid ${P.line}; }
+        .yyc-audit tbody tr:last-child td:last-child { border-bottom: 0; }
+        .yyc-audit-pager { width: 100%; justify-content: space-between; }
+      }
       .yyc-stat-num { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; margin-top: 3px; white-space: nowrap; } /* a figure like 378/379 never breaks across lines */
       .yyc-toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
       .yyc-search { position: relative; flex: 1; min-width: 220px; max-width: 380px; }
@@ -210,14 +285,7 @@ export function GlobalStyles() {
       .yyc-bubble.is-ai { background: ${P.card}; color: ${P.ink}; border: 1px solid ${P.line}; border-left: 3px solid ${P.crimson}; border-radius: 4px 16px 16px 16px; box-shadow: ${P.s2}; }
       .yyc-bubble.is-refused { background: ${P.wash}; color: ${P.sub}; border: 1px solid ${P.lineDark}; border-left: 3px solid ${P.faint}; font-style: italic; box-shadow: none; }
       .yyc-cites { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 9px; align-items: center; }
-      .yyc-why-toggle { display: inline-flex; align-items: center; gap: 5px; background: none; border: none; padding: 2px 0; font-family: inherit; font-size: 11.5px; font-weight: 650; color: ${P.sub}; cursor: pointer; }
-      .yyc-why-toggle:hover { color: ${P.crimsonText}; }
       .yyc-ans-note { margin-top: 7px; padding: 7px 10px; border-radius: 8px; background: ${P.goldSoft}; border: 1px solid ${P.gold}; color: ${P.ink}; font-size: 12px; line-height: 1.5; }
-      .yyc-fb { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11.5px; color: ${P.faint}; }
-      .yyc-fb button { background: none; border: 1px solid ${P.lineDark}; border-radius: 999px; padding: 2px 10px; font-family: inherit; font-size: 11.5px; color: ${P.sub}; cursor: pointer; }
-      .yyc-fb button:hover { border-color: ${P.crimsonText}; color: ${P.crimsonText}; }
-      .yyc-fb button.is-on { background: ${P.greenSoft}; border-color: ${P.greenText}; color: ${P.greenText}; }
-      .yyc-fb button.is-on.is-down { background: ${P.redSoft}; border-color: ${P.redText}; color: ${P.redText}; }
       .yyc-why-panel { margin-top: 6px; border: 1px solid ${P.line}; border-left: 3px solid ${P.gold}; border-radius: 10px; background: ${P.card}; padding: 10px 12px; box-shadow: ${P.s1}; animation: yycFadeUp .2s ease-out; }
       .yyc-why-row { padding: 8px 8px; border-radius: 8px; cursor: pointer; transition: background .15s; }
       .yyc-why-row:hover { background: ${P.wash}; }
@@ -258,6 +326,36 @@ export function GlobalStyles() {
       .yyc-chat-input-wrap > .yyc-tag-row { flex: 1 1 100%; }
       .yyc-chat-input { flex: 1 1 0; min-width: 0; }
       .yyc-send { flex: 0 0 auto; white-space: nowrap; }
+      /* "Search online": the switch above the question box, the online research under an answer, and the "generated by AI" line */
+      .yyc-web-row { flex: 1 1 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .yyc-web-switch { position: relative; display: inline-flex; align-items: center; gap: 9px; min-height: 36px; padding: 0 2px; cursor: pointer; font-size: 13px; font-weight: 650; color: ${P.ink}; user-select: none; }
+      .yyc-web-switch input[type="checkbox"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } /* covers the whole switch, so the tap area is the full height (the phone rule that sizes checkboxes is outranked) */
+      .yyc-web-track { position: relative; flex-shrink: 0; width: 40px; height: 22px; border-radius: 999px; background: ${P.faint}; transition: background .2s; }
+      .yyc-web-track::before { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.35); transition: transform .2s; }
+      .yyc-web-switch input:checked ~ .yyc-web-track { background: ${P.crimson}; }
+      .yyc-web-switch input:checked ~ .yyc-web-track::before { transform: translateX(18px); }
+      .yyc-web-switch input:focus-visible ~ .yyc-web-track { box-shadow: ${P.focus}; }
+      .yyc-web-switch.is-disabled, .yyc-web-switch.is-disabled input { cursor: not-allowed; }
+      .yyc-web-switch.is-disabled .yyc-web-track { opacity: .5; }
+      .yyc-web-switch.is-disabled .yyc-web-text { color: ${P.sub}; }
+      .yyc-web-hint { font-size: 12px; color: ${P.sub}; line-height: 1.4; }
+      .yyc-typing-note { align-self: center; margin-left: 10px; font-size: 12.5px; color: ${P.sub}; }
+      .yyc-ai-note { margin-top: 8px; font-size: 11.5px; font-style: italic; line-height: 1.45; color: ${P.sub}; }
+      .yyc-web { margin-top: 10px; padding: 12px 14px; border: 1px solid ${P.line}; border-left: 3px solid ${P.gold}; border-radius: 12px; background: ${P.paper}; font-size: 13.5px; line-height: 1.55; }
+      .yyc-web-head { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: ${P.sub}; }
+      .yyc-web-badge { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: ${P.goldSoft}; color: ${P.goldText}; font-size: 11px; font-weight: 650; letter-spacing: 0; text-transform: none; }
+      .yyc-web-notes { margin-top: 8px; padding: 8px 10px; border: 1px solid ${P.gold}; border-radius: 8px; background: ${P.goldSoft}; color: ${P.ink}; font-size: 12.5px; line-height: 1.5; }
+      .yyc-web-who { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 13px; }
+      .yyc-web-conf { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: ${P.wash}; color: ${P.sub}; font-size: 11px; font-weight: 700; }
+      .yyc-web-conf.is-medium { background: ${P.goldSoft}; color: ${P.goldText}; }
+      .yyc-web-conf.is-low { background: ${P.redSoft}; color: ${P.redText}; }
+      .yyc-web-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+      .yyc-web-form .yyc-input { flex: 1 1 200px; min-width: 0; }
+      .yyc-web-block { margin-top: 10px; }
+      .yyc-web-sub { margin-bottom: 4px; font-size: 11.5px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; color: ${P.sub}; }
+      .yyc-web-n { font-weight: 700; font-variant-numeric: tabular-nums; }
+      .yyc-web-domain { color: ${P.sub}; }
+      .yyc-wtag { display: inline-flex; align-items: center; justify-content: center; min-width: 17px; height: 17px; margin-left: 3px; padding: 0 4px; border-radius: 6px; background: ${P.goldSoft}; color: ${P.goldText}; font-size: 10.5px; font-weight: 700; line-height: 1; text-decoration: none; vertical-align: 1px; }
       .yyc-send .yyc-send-icon { display: none; }
       .yyc-chat-input { flex: 1; border: 1px solid ${P.lineDark}; background: ${P.paper}; padding: 12px 16px; border-radius: 12px; font-size: 13.5px; font-family: inherit; color: ${P.ink}; outline: none; }
       .yyc-chat-input:focus { border-color: ${P.crimsonText}; background: ${P.card}; box-shadow: ${P.focus}; }
@@ -347,7 +445,26 @@ export function GlobalStyles() {
       .yyc-filter-tag:hover { background: ${P.card}; }
       .yyc-linkbtn-soft { background: none; border: 0; padding: 6px 4px; min-height: 32px; font-family: inherit; font-size: 12.5px; font-weight: 700; color: ${P.crimsonText}; text-decoration: underline; cursor: pointer; }
       .yyc-copy-btn.is-done { color: ${P.greenText}; border-color: ${P.green}; }
-      .yyc-msg-actions { margin-top: 8px; }
+      /* the one toolbar under an answer: Copy, the two rating icons, and the Sources button on the right */
+      .yyc-msg-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+      .yyc-tb-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1px solid ${P.lineDark}; background: ${P.card}; color: ${P.sub}; cursor: pointer; }
+      .yyc-tb-btn:hover { background: ${P.wash}; border-color: ${P.ink}; color: ${P.ink}; }
+      .yyc-tb-btn.is-on { background: ${P.greenSoft}; border-color: ${P.greenText}; color: ${P.greenText}; }
+      .yyc-tb-btn.is-on.is-down { background: ${P.redSoft}; border-color: ${P.redText}; color: ${P.redText}; }
+      .yyc-src-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 12px; border-radius: 999px; border: 1px solid ${P.lineDark}; background: ${P.card}; color: ${P.sub}; font-family: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+      .yyc-src-btn:hover { background: ${P.wash}; border-color: ${P.ink}; color: ${P.ink}; }
+      .yyc-src-counts { font-weight: 500; }
+      .yyc-src-total { display: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+      .yyc-cite-text { max-width: min(260px, 70vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* long titles are cut by the browser, so the spoken name and the visible text are the same */
+      .yyc-src-chev { display: inline-flex; transition: transform .15s; }
+      .yyc-src-btn[aria-expanded="true"] .yyc-src-chev { transform: rotate(180deg); }
+      .yyc-src-group + .yyc-src-group { margin-top: 12px; padding-top: 10px; border-top: 1px dashed ${P.lineDark}; }
+      .yyc-src-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+      .yyc-src-list li { font-size: 12.5px; overflow-wrap: anywhere; }
+      .yyc-src-list a { color: ${P.crimsonText}; text-decoration: underline; }
+      .yyc-web-queries { margin-top: 8px; font-size: 11.5px; color: ${P.sub}; overflow-wrap: anywhere; }
+      @media (max-width: 899px) { .yyc-tb-btn { width: 44px; height: 44px; } .yyc-src-btn { min-height: 44px; } .yyc-msg-actions .yyc-chip-btn { min-width: 44px; justify-content: center; } }
+      @media (max-width: 640px) { .yyc-msg-actions .yyc-copy-label { display: none; } .yyc-msg-actions .yyc-chip-btn { padding: 6px 12px; } .yyc-src-counts { display: none; } .yyc-src-total { display: inline; } }
       .yyc-chip-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 13px; border-radius: 999px; border: 1px solid ${P.lineDark}; background: ${P.card}; color: ${P.sub}; font-family: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; }
       .yyc-chip-btn:hover { background: ${P.wash}; border-color: ${P.ink}; color: ${P.ink}; }
       .yyc-chip-btn.is-done { color: ${P.greenText}; border-color: ${P.green}; }

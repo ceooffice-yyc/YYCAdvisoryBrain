@@ -340,7 +340,6 @@ export default function App() {
                 disabled={profileBlocked}
                 title={profileBlocked ? "Finish the current action first." : "Your profile"}
                 aria-haspopup="dialog"
-                aria-label="Your profile"
                 onClick={() => setProfileOpen(true)}
               >
                 <span className="yyc-avatar">{profileInitial}</span>

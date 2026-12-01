@@ -148,6 +148,7 @@ export async function initStorage() {
   if (status && status.mode === "supabase") {
     const remote = await makeRemote(local, status, sdkPromise ? await sdkPromise : null);
     window.storage = remote;
+    remote.webSearch = !!status.webSearch; // the server allows online research (WEB_SEARCH=on and a key): the "Search online" switch is usable
     installDb();
     // start loading the library NOW, while the sign-in screen is showing: a returning user has a session; a guest needs none
     remote.hasSession().then((has) => { if (has || status.guest) window.db.prefetch(); });

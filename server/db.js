@@ -20,6 +20,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { authConfigured, authenticate, clearAuthCache } from './auth.js';
 import * as acct from './accounts.js';
+import { webEnabled } from './ask/web.js';
 import { cleanDocHtml, cleanerReady } from './sanitize.js';
 import { hit, waitFor, limitKey, clientIp as ipOf, limitFrom } from './rateLimit.js';
 import { reindexDocSafe, deleteDocChunks } from './indexing.js';
@@ -143,7 +144,7 @@ export async function getLibrarySnapshot(sb, ttlMs = 60_000) {
 }
 const dirty = () => { snapshot = null; };
 
-async function replaceLevers(ctx, cfg) {
+async function replaceLevers(ctx, cfg, action = 'levers_change') {
   const { sb, user } = ctx;
   const want = rowsFromConfig(cfg, user.email);
   const existing = must(await sb.from('levers').select('id').eq('status', 'active'), 'read levers').map((r) => r.id);
@@ -151,6 +152,8 @@ async function replaceLevers(ctx, cfg) {
   for (const part of chunks(want)) must(await sb.from('levers').upsert(part), 'write levers');
   const gone = existing.filter((i) => !wantIds.has(i));
   for (const part of chunks(gone)) must(await sb.from('levers').update({ status: 'deleted', deleted_at: nowIso(), deleted_by: user.email, updated_by: user.email, updated_at: nowIso() }).in('id', part), 'delete levers');
+  const had = new Set(existing);
+  await acct.logEvent(sb, user.email, action, null, { added: want.filter((r) => !had.has(r.id)).length, removed: gone.length });
 }
 
 // ── Recently deleted (UX-04) ──
@@ -266,6 +269,7 @@ const OPS = {
       const rows = records.map((r, i) => ({ ...recordToRow({ ...r, doc_id: doc.id }, i, user.email), created_by: user.email }));
       for (const part of chunks(rows)) must(await sb.from('records').upsert(part), 'write records');
       dirty();
+      await acct.logEvent(sb, user.email, 'doc_create', String(doc.title || doc.id).slice(0, 200), { id: doc.id, records: rows.length });
       const indexed = await reindexDocSafe(sb, env, doc);
       return { id: doc.id, indexed };
     },
@@ -284,6 +288,9 @@ const OPS = {
       const gone = existing.filter((r) => r.status === 'active' && !keep.has(r.id)).map((r) => r.id); // removed on the edit screen: marked deleted, kept
       for (const part of chunks(gone)) must(await sb.from('records').update({ status: 'deleted', deleted_at: nowIso(), deleted_by: user.email, updated_by: user.email, updated_at: nowIso() }).in('id', part), 'delete records');
       dirty();
+      const title = String(doc.title || doc.id).slice(0, 200);
+      await acct.logEvent(sb, user.email, 'doc_edit', title, { id: doc.id, records: rows.length, removed: gone.length });
+      if (gone.length) await acct.logEvent(sb, user.email, 'record_delete', title, { doc_id: doc.id, count: gone.length, ids: gone.slice(0, 20) }); // strategies removed on the edit screen
       const indexed = await reindexDocSafe(sb, env, doc);
       return { id: doc.id, indexed };
     },
@@ -309,6 +316,7 @@ const OPS = {
       delete row.position; // keep the record's place inside its document
       must(await sb.from('records').upsert(row), 'write record');
       dirty();
+      await acct.logEvent(sb, user.email, 'record_edit', String(row.claim_en || row.id).slice(0, 200), { id: row.id, doc_id: row.doc_id, doc_title: row.doc_title });
       return {};
     },
   },
@@ -316,8 +324,10 @@ const OPS = {
     level: 'admin',
     run: async ({ sb, user }, a) => {
       const id = trim(a.id, 100); if (!id) throw bad('Bad id');
+      const was = must(await sb.from('records').select('claim_en,doc_id,doc_title,status').eq('id', id).limit(1), 'read record')[0];
       must(await sb.from('records').update({ status: 'deleted', deleted_at: nowIso(), deleted_by: user.email, updated_by: user.email, updated_at: nowIso() }).eq('id', id).eq('status', 'active'), 'delete record');
       dirty();
+      if (was && was.status === 'active') await acct.logEvent(sb, user.email, 'record_delete', String(was.claim_en || id).slice(0, 200), { id, doc_id: was.doc_id, doc_title: was.doc_title, count: 1 });
       return {};
     },
   },
@@ -330,6 +340,7 @@ const OPS = {
       const from = trim(a.from, 200), to = trim(a.to, 200); if (!from || !to) throw bad('Bad category');
       must(await sb.from('records').update({ other_category: to, updated_by: user.email, updated_at: nowIso() }).eq('lever', 'others').eq('other_category', from).eq('status', 'active'), 'update records');
       dirty();
+      await acct.logEvent(sb, user.email, 'recategorize', `${from} -> ${to}`.slice(0, 200), { from, to });
       return {};
     },
   },
@@ -341,7 +352,7 @@ const OPS = {
       return { exists: rows.filter((r) => r.status !== 'deleted').map((r) => r.id), deleted: rows.filter((r) => r.status === 'deleted').map((r) => r.id) };
     },
   },
-  config_save: { level: 'admin', run: async (ctx, a) => { if (!a.config || typeof a.config !== 'object') throw bad('Bad config'); await replaceLevers(ctx, a.config); return {}; } },
+  config_save: { level: 'admin', run: async (ctx, a) => { if (!a.config || typeof a.config !== 'object') throw bad('Bad config'); await replaceLevers(ctx, a.config, 'levers_change'); return {}; } },
   import_docs: {
     level: 'admin',
     run: async ({ sb, user, env }, a) => {
@@ -363,6 +374,7 @@ const OPS = {
       const rows = mine.filter((r) => !haveRec.has(r.id)).map((r, i) => ({ ...recordToRow(r, i, user.email), created_by: (typeof r.created_by === 'string' && r.created_by) || user.email }));
       for (const part of chunks(rows)) must(await sb.from('records').upsert(part), 'write records');
       dirty();
+      if (fresh.length || rows.length) await acct.logEvent(sb, user.email, 'doc_import', fresh.length === 1 ? String(fresh[0].title || fresh[0].id).slice(0, 200) : null, { materials: fresh.length, records: rows.length });
       return { added: fresh.length, records: rows.length };
     },
   },
@@ -378,7 +390,7 @@ const OPS = {
         leverOverrides: { ...(inc.leverOverrides || {}), ...cur.leverOverrides },
         otherCatOverrides: { ...(inc.otherCatOverrides || {}), ...cur.otherCatOverrides },
       };
-      await replaceLevers(ctx, merged);
+      await replaceLevers(ctx, merged, 'levers_merge');
       return { config: await loadLevers(ctx.sb) };
     },
   },
@@ -400,7 +412,7 @@ const OPS = {
   },
   gap_clear: {
     level: 'admin',
-    run: async ({ sb, user }) => { must(await sb.from('gap_log').update({ status: 'deleted', deleted_at: nowIso(), deleted_by: user.email }).eq('status', 'active'), 'clear gap log'); return {}; },
+    run: async ({ sb, user }) => { must(await sb.from('gap_log').update({ status: 'deleted', deleted_at: nowIso(), deleted_by: user.email }).eq('status', 'active'), 'clear gap log'); await acct.logEvent(sb, user.email, 'gap_clear', null, {}); return {}; },
   },
 
   // ── accounts (see server/accounts.js) ──
@@ -416,7 +428,14 @@ const OPS = {
   requests_list: { level: 'admin', run: async ({ sb, env }) => acct.listRequests(sb, env) },
   requests_reject_all: { level: 'admin', run: async ({ sb, user }) => acct.rejectAllRequests(sb, user) },
   request_decide: { level: 'admin', run: async ({ sb, env, user, headers }, a) => acct.decideRequest(sb, env, user, a, headers) },
-  account_events: { level: 'admin', run: async ({ sb }, a) => ({ events: await acct.listEvents(sb, a.limit) }) },
+  account_events: {
+    level: 'admin',
+    run: async ({ sb, env, now }, a) => {
+      const days = acct.auditDays(env);
+      try { await acct.purgeOldEvents(sb, days, now()); } catch (e) { console.error('the trail clean-up failed:', e.message); } // never blocks reading the trail
+      return { events: await acct.listEvents(sb, a.limit || 1000), retentionDays: days };
+    },
+  },
 };
 
 const json = (status, body) => ({ status, body });
@@ -431,7 +450,7 @@ export async function handleDb(req, { env = process.env, now = Date.now } = {}) 
   if (method === 'GET' && q.action === 'status') {
     if (!dbConfigured(env)) return json(200, { mode: 'local' });
     if (!authConfigured(env)) return json(200, { mode: 'error', error: 'SUPABASE_ANON_KEY is not set on the server (Supabase → Project Settings → API → anon public key).' });
-    return json(200, { mode: 'supabase', url: String(env.SUPABASE_URL).trim(), anonKey: String(env.SUPABASE_ANON_KEY).trim(), guest: guestAllowed(env), emailInvites: acct.emailOn(env) });
+    return json(200, { mode: 'supabase', url: String(env.SUPABASE_URL).trim(), anonKey: String(env.SUPABASE_ANON_KEY).trim(), guest: guestAllowed(env), emailInvites: acct.emailOn(env), webSearch: webEnabled(env) });
   }
   if (!dbConfigured(env)) return json(503, { error: 'The shared database is not configured. Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and SUPABASE_ANON_KEY on the server.' });
   if (!authConfigured(env)) return json(503, { error: 'SUPABASE_ANON_KEY is not set on the server.' });
@@ -478,4 +497,4 @@ export async function handleDb(req, { env = process.env, now = Date.now } = {}) 
   }
 }
 
-export const _test = { configFromRows, rowsFromConfig, recordToRow, recordFromRow, trashList, restoreDoc, restoreRecord };
+export const _test = { setClient: (c) => { client = c; }, configFromRows, rowsFromConfig, recordToRow, recordFromRow, trashList, restoreDoc, restoreRecord };

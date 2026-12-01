@@ -134,3 +134,60 @@ textarea.auth-field { min-height: 76px; line-height: 1.5; }
 /* The first screen, before the app has loaded (index.html) and while it checks who is signed in (src/main.jsx) */
 .boot { min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; color: var(--sub); font-weight: 600; text-align: center; }
 .boot svg { width: 56px; height: 56px; border-radius: 14px; box-shadow: 0 10px 20px -10px rgba(var(--brand-rgb), 0.6); }
+
+
+/* The outer container */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 60px;
+  height: 34px;
+}
+
+/* Hide the default checkbox (keeps it accessible for keyboard navigation) */
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+/* The background track */
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #FF9A91;/* --crimson-text*/
+  transition: 0.4s;
+  border-radius: 34px;
+}
+
+/* The sliding circular knob */
+.slider::before {
+  position: absolute;
+  content: "";
+  height: 26px;
+  width: 26px;
+  left: 4px;
+  bottom: 4px;
+  background-color: white;
+  transition: 0.4s;
+  border-radius: 50%;
+}
+
+/* Change track color when checked */
+input:checked + .slider {
+  background-color: #A3241E; /* --crimson-dark: */
+}
+
+/* Add a subtle focus ring for keyboard users */
+input:focus-visible + .slider {
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.4);
+}
+
+/* Move the knob to the right when checked */
+input:checked + .slider::before {
+  transform: translateX(25px);
+}

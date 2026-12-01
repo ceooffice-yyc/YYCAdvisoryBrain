@@ -93,15 +93,18 @@ async function findUser(sb, id) {
   return data.user;
 }
 
-/* Sends an invite email. role: 'viewer' | 'admin'. */
-export async function inviteUser(sb, env, actor, { email, role = 'viewer' }, headers = {}) {
+const cleanName = (n) => String(n == null ? '' : n).trim().replace(/\s+/g, ' ').slice(0, 120);
+
+/* Sends an invite email. role: 'viewer' | 'admin'. name: optional, kept on the account. */
+export async function inviteUser(sb, env, actor, { email, role = 'viewer', name = '' }, headers = {}) {
   if (!emailOn(env)) throw fail(400, NO_EMAIL);
   const to = normEmail(email);
   if (!validEmail(to)) throw fail(400, 'Enter a valid email address.');
   if (!ROLES.includes(role)) throw fail(400, 'Choose viewer or admin.');
   if (!domainAllowed(to, env)) throw fail(400, 'That email address is not at a domain allowed to use the library.');
   if ((await listUsers(sb, env)).some((u) => u.email === to)) throw fail(409, 'That person already has an account.');
-  const { data, error } = await sb.auth.admin.inviteUserByEmail(to, { redirectTo: siteUrl(env, headers) });
+  const nm = cleanName(name);
+  const { data, error } = await sb.auth.admin.inviteUserByEmail(to, { redirectTo: siteUrl(env, headers), ...(nm ? { data: { full_name: nm } } : {}) });
   if (error) {
     if (/already|registered|exists/i.test(error.message)) throw fail(409, 'That person already has an account.');
     if (error.status === 429 || /rate limit/i.test(error.message)) throw fail(429, 'The email service is limited right now. Set up company email (SMTP) in Supabase, or try again later.');
@@ -120,7 +123,7 @@ export function makeTempPassword() {
 }
 
 /* Creates the account, already confirmed, with a temporary password. The password is returned ONCE to the admin and is never stored or logged. */
-export async function createUser(sb, env, actor, { email, role = 'viewer' }) {
+export async function createUser(sb, env, actor, { email, role = 'viewer', name = '' }) {
   const to = normEmail(email);
   if (!validEmail(to)) throw fail(400, 'Enter a valid email address.');
   if (!ROLES.includes(role)) throw fail(400, 'Choose viewer or admin.');
@@ -128,7 +131,8 @@ export async function createUser(sb, env, actor, { email, role = 'viewer' }) {
   guardEnvAdmin(env, actor, to); // an owner's account (and its temporary password) is only ever handed to another owner
   if ((await listUsers(sb, env)).some((u) => u.email === to)) throw fail(409, 'That person already has an account.');
   const password = makeTempPassword();
-  const { error } = await sb.auth.admin.createUser({ email: to, password, email_confirm: true, app_metadata: { ...(role === 'admin' ? { role: 'admin' } : {}), must_change_password: true, must_change_since: Date.now() } });
+  const nm = cleanName(name);
+  const { error } = await sb.auth.admin.createUser({ email: to, password, email_confirm: true, ...(nm ? { user_metadata: { full_name: nm } } : {}), app_metadata: { ...(role === 'admin' ? { role: 'admin' } : {}), must_change_password: true, must_change_since: Date.now() } });
   if (error) {
     if (/already|registered|exists/i.test(error.message)) throw fail(409, 'That person already has an account.');
     throw fail(502, `The account could not be created: ${error.message}`);
@@ -345,7 +349,7 @@ export async function decideRequest(sb, env, actor, { id, decision, role = 'view
     if (!claimed || !claimed.length) throw fail(409, 'That request was already decided.');
     try {
       const how = mode || (emailOn(env) ? 'email' : 'password');
-      if (how === 'email') await inviteUser(sb, env, actor, { email: to, role }, headers);
+      if (how === 'email') await inviteUser(sb, env, actor, { email: to, role, name: req.name }, headers);
       else if (req.password_hash && !isOwner(to, env)) { // an owner address never takes a password that came from a public form, even from an older request
         // the person chose their password when asking: the account is created now, from the stored hash, and they can sign in at once
         if (!domainAllowed(to, env)) throw fail(400, 'That email address is not at a domain allowed to use the library.');
@@ -355,11 +359,11 @@ export async function decideRequest(sb, env, actor, { id, decision, role = 'view
           activated = true;
         } else if (known) throw fail(409, 'That person already has an account.');
         else {
-          const { error } = await sb.auth.admin.createUser({ email: to, password_hash: req.password_hash, email_confirm: true, app_metadata: role === 'admin' ? { role: 'admin' } : {} });
+          const { error } = await sb.auth.admin.createUser({ email: to, password_hash: req.password_hash, email_confirm: true, ...(cleanName(req.name) ? { user_metadata: { full_name: cleanName(req.name) } } : {}), app_metadata: role === 'admin' ? { role: 'admin' } : {} });
           if (error) { if (/already|registered|exists/i.test(error.message)) throw fail(409, 'That person already has an account.'); throw fail(502, `The account could not be created: ${error.message}`); }
           activated = true;
         }
-      } else password = (await createUser(sb, env, actor, { email: to, role })).password;
+      } else password = (await createUser(sb, env, actor, { email: to, role, name: req.name })).password;
     } catch (e) {
       if (!(e instanceof AccountError && e.status === 409)) { await reopen(sb, req.id); throw e; } // it did not work: put the request back so it can be tried again
       existing = true; // 409 = already has an account: the request is simply closed, and the admin is told the chosen password was not applied
@@ -388,7 +392,7 @@ export async function rejectAllRequests(sb, actor) {
 /* The trail, newest first. Each row also says WHO acted as a name and an id (looked up from the accounts by the email the trail stores), so the Activity table can show "Name - id".
    If the accounts cannot be read, or the person no longer has an account, the row still comes back with the email only: reading the trail never fails because of the lookup. */
 export async function listEvents(sb, limit = 100) {
-  const events = must(await sb.from('account_events').select('id,at,actor,action,target,detail').order('at', { ascending: false }).limit(Math.min(Math.max(Number(limit) || 100, 1), 300)), 'Reading the account trail');
+  const events = must(await sb.from('account_events').select('id,at,actor,action,target,detail').order('at', { ascending: false }).limit(Math.min(Math.max(Number(limit) || 100, 1), 1000)), 'Reading the account trail');
   if (!events.length) return events;
   let people = new Map();
   try {
@@ -403,4 +407,26 @@ export async function listEvents(sb, limit = 100) {
   });
 }
 
-export const _test = { recentRequests, resetLimits: () => { recentRequests.clear(); totalHits = []; } };
+/* How long the trail is kept: AUDIT_RETENTION_DAYS in the server settings. Default one year; 0 keeps everything; anything from 1 to 29 counts as 30 (a typo must not wipe the trail). */
+export const AUDIT_DEFAULT_DAYS = 365;
+export function auditDays(env = process.env) {
+  const raw = String(env.AUDIT_RETENTION_DAYS == null ? '' : env.AUDIT_RETENTION_DAYS).trim();
+  if (raw === '') return AUDIT_DEFAULT_DAYS;
+  const n = Math.floor(Number(raw));
+  if (!Number.isFinite(n) || n < 0) return AUDIT_DEFAULT_DAYS;
+  return n === 0 ? 0 : Math.max(n, 30);
+}
+let lastPurge = 0;
+/* Removes entries older than the retention. It runs when an admin opens Activity (no scheduler needed), at most once an hour per server instance.
+   Returns how many were removed. A failure is reported to the caller, which carries on: reading the trail never depends on it. */
+export async function purgeOldEvents(sb, days, now = Date.now(), { force = false } = {}) {
+  if (!days || days <= 0) return 0;
+  if (!force && now - lastPurge < 3_600_000) return 0;
+  lastPurge = now;
+  const cutoff = new Date(now - days * 86_400_000).toISOString();
+  const res = await sb.from('account_events').delete().lt('at', cutoff).select('id');
+  if (res.error) { lastPurge = 0; throw fail(502, `Clearing the old trail failed: ${res.error.message || res.error}`); }
+  return (res.data || []).length;
+}
+
+export const _test = { resetPurge: () => { lastPurge = 0; }, recentRequests, resetLimits: () => { recentRequests.clear(); totalHits = []; } };
