@@ -188,6 +188,10 @@ One-time setup:
 3. `npm run reindex -- --check` tests the key. Then `npm run reindex` indexes the documents already in the library (`-- --missing` only does what is not indexed yet).
 4. Restart the server (or redeploy). Ask a question, then open **Gap → Recent questions → All**: the row shows `hybrid` when the keyword + meaning search is working, `keyword` when no `GEMINI_API_KEY` is set (or Gemini was unreachable), and `browser` when the server had to fall back to searching in memory.
 
+Admins can see the index health on the **Gap Log** screen ("Search index"): it lists any material that is not searchable by meaning and has a **Repair now** button, so `npm run reindex -- --missing` is no longer needed for day-to-day use. If the index cannot be built when a material is saved, the save still succeeds and a warning is shown.
+
+How a document is cut into searchable chunks (`server/chunking.js`, version 2): a section heading is recognised even when the text numbers it ("4. Acquisition Criteria"); a table is kept as one labelled line per row ("Debtor Type: Avoider; Behaviour: ..."), unless it is only a page-layout table; and every chunk carries the material's title and industry, so the company name is searchable in each one. When this changes, run `supabase/schema.sql` once (it adds the `context` and `chunk_version` columns), then press **Repair now** on the Gap Log screen: it re-cuts every material that was cut by an older version.
+
 Notes: without `GEMINI_API_KEY` the index still works for keywords only. The index is derived data and can always be rebuilt with `npm run reindex`.
 Changing the embedding model or size means changing `EMBEDDING_DIMS` in `server/embeddings.js` **and** `vector(768)` in `schema.sql`, then re-indexing.
 The SQL is plain Postgres + pgvector, so it also works if the company later self-hosts Supabase or Postgres.

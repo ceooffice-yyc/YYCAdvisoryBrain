@@ -61,6 +61,54 @@ function AskLogPanel({ t }) {
   );
 }
 
+/* Admin: can Ask the Brain find every material by meaning? Lists the ones that cannot, and repairs them a few at a time (each call has a time limit). */
+function IndexPanel({ t, flash }) {
+  const [st, setSt] = useState(null);
+  const [left, setLeft] = useState(null); // null = idle, a number = repairing
+  const load = () => window.db.indexStatus().then(setSt).catch(() => setSt(false));
+  useEffect(() => { load(); }, []);
+  if (st === null) return <SkeletonPage variant="log" label="Loading the search index status" />;
+  if (st === false) return null; // the status could not be read: stay out of the way
+  const repair = async () => {
+    setLeft(st.problems.length);
+    let stuck = [];
+    try {
+      for (let round = 0; round < 12; round++) { // one call handles a few materials; stop when nothing more can be repaired
+        const out = await window.db.indexRepair();
+        setLeft(out.left);
+        stuck = out.failed;
+        if (!out.left || !out.fixed.length) break;
+      }
+    } catch { /* shown below as still not ready */ }
+    setLeft(null);
+    await load();
+    if (stuck.length) flash(t.indexPartial.replace("{n}", stuck.length).replace("{why}", stuck[0].error), "error");
+    else flash(t.indexDone);
+  };
+  const good = st.problems.length === 0;
+  return (
+    <div style={{ marginBottom: 28 }}>
+      <div className="yyc-section-head">
+        <div>
+          <h2 className="yyc-section-title" style={{ fontSize: 18 }}>{t.indexTitle}</h2>
+          <div className="yyc-section-sub">{t.indexIntro}</div>
+        </div>
+        {!good && st.embeddings && (
+          <button className="yyc-btn-primary" disabled={left !== null} onClick={repair}>{left === null ? t.indexRepair : t.indexRepairing.replace("{left}", left)}</button>
+        )}
+      </div>
+      <div role="status" style={{ ...S.card, padding: "12px 20px", fontSize: 14, color: good ? P.green : P.goldDark }}>
+        {!st.embeddings ? t.indexNoKey : good ? t.indexAllGood.replace("{n}", st.total) : t.indexSome.replace("{ok}", st.searchable).replace("{n}", st.total)}
+        {st.embeddings && st.problems.map((p) => (
+          <div key={p.id} style={{ marginTop: 6, fontSize: 13, color: P.sub }}>
+            <span style={{ background: P.goldSoft, color: P.goldDark, borderRadius: 999, padding: "1px 9px", fontSize: 11, fontWeight: 650, marginRight: 8 }}>{t.indexState[p.state] || p.state}</span>{p.title}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function GapPanel({ t, flash, setConfirm }) {
   const [log, setLog] = useState(null);
   useEffect(() => { (async () => { try { setLog(await window.db.gapList()); } catch { setLog([]); } })(); }, []);
@@ -68,7 +116,7 @@ export function GapPanel({ t, flash, setConfirm }) {
     setConfirm({
       message: t.clearGap + "?",
       onConfirm: async () => { // soft delete: the entries stay in storage, marked deleted
-        await window.db.gapClear(); setLog([]); flash("OK");
+        await window.db.gapClear(); setLog([]); flash("Gaps records are removed.");
       },
     });
   };
@@ -101,6 +149,7 @@ export function GapPanel({ t, flash, setConfirm }) {
           ))}
         </div>
       )}
+      {window.db?.indexStatus && <div style={{ marginTop: 34 }}><IndexPanel t={t} flash={flash} /></div>}
       {window.db?.askLog && <AskLogPanel t={t} />}
     </div>
   );

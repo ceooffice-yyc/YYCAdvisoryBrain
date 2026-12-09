@@ -49,15 +49,15 @@ export function heuristicAnalysis(question) {
   };
 }
 
-export function buildAnalysisPrompt(question, history, levers = []) {
+export function buildAnalysisPrompt(question, history, levers = [], about = []) {
   return `You prepare a question for a keyword + semantic search over business case studies (pricing, volume, cost, inventory, talent, ownership, funding, strategy).
 Return ONLY JSON: {"intent": "list" | "question", "count": <number or null>, "lever": "<lever id or null>", "standalone": "<the question rewritten to stand alone>", "keywords": ["..."]}
 - intent "list": the person asks for examples, strategies, levers, ideas or "top N" of something. Otherwise "question".
 - count: how many items they asked for, or null.
 - lever: only for a list request about ONE category of strategy: the matching id from this list, otherwise null. Lever ids: ${levers.length ? levers.join(', ') : '(none)'}.
 - standalone: if the question depends on the recent conversation (e.g. "what about 60/40?"), rewrite it so it makes sense alone; otherwise repeat it unchanged. Do not answer it.
-- keywords: 6-12 short words or phrases: synonyms, alternative wordings, related concepts, numbers in other formats (e.g. "50 50" -> "50:50", "equal shareholding", "deadlock"). Do not repeat words already in the question.
-${history ? `RECENT CONVERSATION:\n${history}\n` : ''}QUESTION: ${question}`;
+- keywords: 6-12 short words or phrases, ALWAYS IN ENGLISH because the case studies are indexed by English words. If the question is in Chinese or another language, translate its main ideas into English first. Include synonyms, alternative wordings, related concepts, numbers in other formats (e.g. "50 50" -> "50:50", "equal shareholding", "deadlock"). Do not repeat words already in the question.
+${about.length ? `- The person is asking about: ${about.join(', ')}. Unless the question clearly turns to something else, "standalone" MUST name it (e.g. "what about the price?" -> "What are the pricing strategies of ${about[0]}?").\n` : ''}${history ? `RECENT CONVERSATION:\n${history}\n` : ''}QUESTION: ${question}`;
 }
 
 /* Accept what the AI returned only where it is valid; anything else comes from the rules. */
@@ -86,10 +86,10 @@ export function searchHints(analysis, question) {
   return [...analysis.keywords, ...(analysis.standalone && analysis.standalone !== question ? [analysis.standalone] : [])];
 }
 
-export async function analyzeQuestion(question, history, llm, { timeoutMs = 8000, levers = [] } = {}) {
+export async function analyzeQuestion(question, history, llm, { timeoutMs = 8000, levers = [], about = [] } = {}) {
   try {
     const json = await Promise.race([
-      llm.json(buildAnalysisPrompt(question, history, levers), { maxTokens: 350, retries: 0, expectedOutput: 250, waitOnLimit: false, reasoning: 'low' }), // optional step: never wait for it
+      llm.json(buildAnalysisPrompt(question, history, levers, about), { maxTokens: 350, retries: 0, expectedOutput: 250, waitOnLimit: false, reasoning: 'low' }), // optional step: never wait for it
       new Promise((_, reject) => setTimeout(() => reject(new Error('analysis timeout')), timeoutMs)),
     ]);
     return parseAnalysis(json, question, levers);

@@ -10,7 +10,7 @@
 
 import 'dotenv/config';
 import { createClient } from '@supabase/supabase-js';
-import { reindexDoc } from '../server/indexing.js';
+import { reindexDoc, indexHealth, readChunkRows } from '../server/indexing.js';
 import { embedTexts, embeddingsConfigured, EMBEDDING_DIMS, EMBEDDING_MODEL } from '../server/embeddings.js';
 
 const args = process.argv.slice(2);
@@ -49,14 +49,13 @@ async function selectAll(build, what) {
   }
 }
 
-let docs = await selectAll((a, b) => sb.from('documents').select('id,title,industry,sections,full_text').eq('status', 'active').order('created').order('id').range(a, b), 'read documents');
+let docs = await selectAll((a, b) => sb.from('documents').select('id,title,industry,sections,full_text,html').eq('status', 'active').order('created').order('id').range(a, b), 'read documents');
 if (only) docs = docs.filter((d) => d.id === only);
 
 if (flag('--missing')) {
-  const rows = await selectAll((a, b) => sb.from('doc_chunks').select('doc_id,embedding_model').order('id').range(a, b), 'read chunks');
-  const seen = new Set(rows.map((r) => r.doc_id));
-  const unembedded = new Set(rows.filter((r) => !r.embedding_model).map((r) => r.doc_id));
-  docs = docs.filter((d) => !seen.has(d.id) || (withEmbeddings && unembedded.has(d.id)));
+  const rows = await readChunkRows(sb);
+  const need = new Set(indexHealth(docs, rows, withEmbeddings).filter((h) => h.state !== 'ok').map((h) => h.id)); // the same test the admin screen uses
+  docs = docs.filter((d) => need.has(d.id));
 }
 
 console.log(`${docs.length} document(s) to index${withEmbeddings ? ' (with embeddings)' : ' (keyword only)'}.`);

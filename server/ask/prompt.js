@@ -4,7 +4,7 @@
 // after each statement. Everything else the screen shows (references, evidence, match %, the closest document) is built in code from
 // those tags (server/ask/postprocess.js), so the AI cannot invent a citation or a "quote".
 
-export function buildAnswerPrompt({ question, history, sourcesBlock, recordsBlock, intent, count }) {
+export function buildAnswerPrompt({ question, history, sourcesBlock, recordsBlock, intent, count, about = [] }) {
   return `You are the closed-book Q&A engine of YYC's internal advisory knowledge base. You may ONLY use the SOURCES and LEVER RECORDS below. You must NOT use any external or general knowledge, even if you know the answer.
 
 Return ONLY a JSON object, no fences: {"answerable": true|false, "answer": "<the answer, or an empty string if not answerable>"}
@@ -14,7 +14,7 @@ Rules:
 - PARTIAL ANSWERS: if the sources contain relevant information that addresses the question or its underlying concern, even without the question's exact wording (e.g. the question asks whether something is "mandatory" but the sources describe what a company did and why), set answerable=true. State what the sources say and clearly note anything they do not state. Set answerable=false only when nothing in the sources is relevant.
 - Treat keyword-style queries as valid questions: a fragment like "volume in Build-A-Bear" or "Gymshark pricing" means "summarize everything the sources say about that topic for that company". Do not refuse a query just because it is not a full sentence.
 - "@DocumentTitle" in the question marks documents the advisor explicitly wants used: prioritise them.
-- ATTRIBUTION: credit each fact to the company or person the passage is actually about. If a passage describes a founder's family, parent or earlier business (for example a father's company), say so and never credit it to the main company.
+${about.length ? `- THE ADVISOR IS ASKING ABOUT: ${about.join(', ')}. Read the question as being about it, even if the question does not name it. If its sources do not cover the point, say so before offering anything from another company.\n` : ''}- ATTRIBUTION: credit each fact to the company or person the passage is actually about. If a passage describes a founder's family, parent or earlier business (for example a father's company), say so and never credit it to the main company.
 - Every claim must come from the sources. After each sentence or bullet that uses a source, add that source's tag exactly as shown: [C2] for a passage, [R3] for a lever record. Use only tags that appear below, never invent one. Never write document ids or the word doc_id; name documents by their title.
 - Name the company (or person) every example comes from.
 - Before you write that something is not mentioned or not reported, read EVERY source and record again: they are in no particular order, and the detail may sit in a timeline, a footnote or a different section.

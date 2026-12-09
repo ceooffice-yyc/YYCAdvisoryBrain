@@ -10,7 +10,7 @@ const ACTION_LABEL = {
   role: "Changed a role", disable: "Disabled an account", enable: "Enabled an account", reset: "Sent a password reset", temp_password: "Set a temporary password", password_changed: "Chose a new password",
   doc_create: "Added a material", doc_edit: "Edited a material", doc_import: "Imported materials", doc_delete: "Deleted a material", doc_restore: "Restored a material",
   record_edit: "Edited a strategy", record_delete: "Deleted a strategy", record_restore: "Restored a strategy",
-  web_search: "Searched online", levers_change: "Changed lever settings", levers_merge: "Merged lever settings", recategorize: "Moved strategies to another category", gap_clear: "Cleared the gap log",
+  web_search: "Searched online", levers_change: "Changed lever settings", levers_merge: "Merged lever settings", recategorize: "Moved strategies to another category", gap_clear: "Cleared the gap log", index_repair: "Repaired the search index",
 };
 // how each action is coloured: removing things is red, adding or bringing things back is green, the rest is plain
 const DANGER = new Set(["doc_delete", "record_delete", "disable", "reject", "reject_all", "gap_clear"]);
@@ -31,6 +31,7 @@ function trailDetail(e) {
     case "record_edit": case "record_restore": return d.doc_title ? `${t} (in ${d.doc_title})` : t;
     case "levers_change": case "levers_merge": return `${d.added || 0} added, ${d.removed || 0} removed`;
     case "gap_clear": return "All logged questions";
+    case "index_repair": return `${plural(d.fixed || 0, "material", "materials")} repaired${d.failed ? `, ${d.failed} could not be` : ""}`;
     case "web_search": return [t || "no company named", d.issue ? `(${d.issue})` : "", d.status && d.status !== "ok" ? `- ${d.status}` : ""].filter(Boolean).join(" "); // what was sent online: the company and the issue, never the question
     default: return [t, d.role ? `as ${d.role}` : ""].filter(Boolean).join(" ");
   }

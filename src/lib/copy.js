@@ -42,6 +42,8 @@ export function formatWeb(web) {
   const c = web.company || {};
   if (c.matched || c.asked) lines.push(`Researched as: ${clean(c.matched || c.asked)}`);
   if (web.snapshot) lines.push(markdownToPlain(web.snapshot));
+  const causes = (web.causes || []).map((x) => `• ${clean(x.text)} (${x.kind === "reported" ? "reported" : "common, not confirmed"})${(x.sources || []).map((n) => ` [W${n}]`).join("")}`);
+  if (causes.length) lines.push(`Possible causes:\n${causes.join("\n")}`);
   if (web.solutions) lines.push(markdownToPlain(web.solutions));
   const src = (web.sources || []).map((x) => `• [W${x.n}] ${clean(x.title)}${x.domain ? ` (${clean(x.domain)})` : ""}: ${x.url}`);
   if (src.length) lines.push(`Online sources:\n${src.join("\n")}`);

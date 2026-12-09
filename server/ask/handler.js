@@ -2,6 +2,7 @@
 //
 //   request   { question, history: [{ role: "user" | "ai", text }], taggedIds: [documentId] }       Authorization: Bearer <Supabase session>
 //             optional online research (the "Search online" switch): web: true, and for "Wrong company?": webOnly: true, company: "<name>", internal: "<the library answer>"
+//             "Find solutions in our library": causes: [{ text, from: "web" | "you" }], issue   (see server/ask/causes.js; nothing is searched online)
 //   response  200 { kind, answerable, text, citations, evidence, closest, retrieved, unsupportedFigures, uncited, notes, logId, gapLogged, web? }
 //             web = { status: ok | partial | unavailable | skipped | off | limited, company, issue, snapshot, solutions, sources, queries, notes, ... }  (see server/ask/web.js)
 //             400 bad request | 401/403 not signed in / not allowed | 429 rate limited ({ kind, waitSec }) | 502/503/504 a service problem
@@ -13,6 +14,8 @@ import { authenticate } from '../auth.js';
 import { dbConfigured, getClient } from '../db.js';
 import { makeLlm, LlmError } from './llm.js';
 import { runAsk, AskError, formatHistory } from './pipeline.js';
+import { withTrace, setTraceUser } from '../trace.js';
+import { runCauses, cleanCauses, cleanIssue } from './causes.js';
 import { webEnabled, startOnline, finishOnline, plainProblem } from './web.js';
 import { logEvent } from '../accounts.js';
 import { makeServerDeps } from './serverDeps.js';
@@ -85,7 +88,12 @@ async function recordAsk(sb, env, user, question, result, error, now) {
 }
 
 /* req: { method, body, headers }  ->  { status, body, headers }.   `opts` exists so tests can replace the pieces. */
-export async function handleAsk(req, opts = {}) {
+export function handleAsk(req, opts = {}) {
+  const causes = req.body && Array.isArray(req.body.causes) && req.body.causes.length;
+  return withTrace(causes ? 'library-solutions' : 'ask-the-brain', { env: opts.env || process.env }, () => answerAsk(req, opts));
+}
+
+async function answerAsk(req, opts) {
   const env = opts.env || process.env;
   const now = opts.now || Date.now;
   if (String(req.method || '').toUpperCase() !== 'POST') return json(405, { error: 'Method not allowed' }, { Allow: 'POST' });
@@ -100,6 +108,7 @@ export async function handleAsk(req, opts = {}) {
     return json(auth.status, { error: auth.error, ...(auth.code ? { code: auth.code } : {}) });
   }
   const user = auth.user;
+  setTraceUser(user.id); // the account id only, never the email
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const question = typeof body.question === 'string' ? body.question.trim() : '';
@@ -108,9 +117,11 @@ export async function handleAsk(req, opts = {}) {
     .filter((m) => m && typeof m.text === 'string').map((m) => ({ role: m.role === 'user' ? 'user' : 'ai', text: m.text.slice(0, 1500) }));
   const taggedIds = (Array.isArray(body.taggedIds) ? body.taggedIds : []).filter((i) => typeof i === 'string' && i.length <= 100).slice(0, 5);
 
-  const wantWeb = body.web === true;
+  const causes = cleanCauses(body.causes);
+  const wantWeb = body.web === true && !causes.length;
   const webOnly = wantWeb && body.webOnly === true; // "Wrong company?": only the online part again, not the library answer
   const company = typeof body.company === 'string' ? body.company.slice(0, 120) : '';
+  const lastCompany = typeof body.lastCompany === 'string' ? body.lastCompany.slice(0, 120) : ''; // researched earlier in this chat
   const internalText = typeof body.internal === 'string' ? body.internal.slice(0, 4000) : '';
 
   const perMinute = Number(env.ASK_RATE_PER_MIN) > 0 ? Number(env.ASK_RATE_PER_MIN) : 20;
@@ -129,12 +140,13 @@ export async function handleAsk(req, opts = {}) {
     const perHour = Number(env.WEB_ASK_PER_HOUR) > 0 ? Number(env.WEB_ASK_PER_HOUR) : 20;
     const waitW = hit('ask-web', user.id || user.email, perHour, 3_600_000, now());
     if (waitW) web = { status: 'limited', notes: [`You have used your online research for this hour. Try again in about ${Math.max(1, Math.ceil(waitW / 60))} min.`] };
-    else online = startOnline({ question, history: formatHistory(history), company, env, llm, fetchImpl: opts.fetchImpl, sleep: opts.sleep, now });
+    else online = startOnline({ question, history: formatHistory(history), company, lastCompany, env, llm, fetchImpl: opts.fetchImpl, sleep: opts.sleep, now });
   }
   if (online) online.catch(() => {}); // it never rejects; this only guarantees nothing is left unhandled if the answer below fails
 
   try {
-    const result = webOnly ? { ...WEB_ONLY } : await withTimeout(runAsk({ question, history, taggedIds }, { ...deps, now }), TIMEOUT_MS);
+    const answering = () => (causes.length ? runCauses({ issue: cleanIssue(body.issue), causes }, { ...deps, now }) : runAsk({ question, history, taggedIds }, { ...deps, now }));
+    const result = webOnly ? { ...WEB_ONLY } : await withTimeout(answering(), TIMEOUT_MS);
     if (online) {
       try { web = await finishOnline(await online, { internalText: webOnly ? internalText : result.text }); }
       catch (e) { console.error('online research failed:', e && e.message); web = { status: 'unavailable', notes: [plainProblem('unexpected')] }; }

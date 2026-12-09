@@ -315,6 +315,9 @@ export function GlobalStyles() {
       .yyc-tag-row { position: absolute; bottom: calc(100% + 4px); right: 0; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
       .yyc-tag-chip { display: inline-flex; align-items: center; gap: 5px; background: ${P.goldSoft}; color: ${P.maroonText}; border: 1px solid rgba(184,134,11,0.45); border-radius: 999px; padding: 3px 10px; font-size: 11.5px; font-weight: 700; }
       .yyc-tag-chip button { background: none; border: none; color: ${P.maroonText}; font-size: 13px; line-height: 1; cursor: pointer; padding: 0; }
+      .yyc-carried-row { flex: 1 1 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 11.5px; color: ${P.faint}; }
+      .yyc-carried-row .yyc-tag-chip button { min-width: 24px; min-height: 24px; }
+      @media (max-width: 899px) { .yyc-carried-row .yyc-tag-chip button { min-width: 44px; min-height: 44px; margin-right: -10px; } }
       .yyc-cites-label { font-size: 11px; color: ${P.faint}; font-weight: 600; }
       .yyc-cite-btn { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; padding: 5px 11px; border: 1px solid rgba(184,134,11,0.4); background: ${P.goldSoft}; color: ${P.maroonText}; cursor: pointer; border-radius: 999px; font-weight: 650; font-family: inherit; transition: all .15s; }
       .yyc-cite-btn:hover { background: ${P.wash}; border-color: ${P.goldText}; transform: translateY(-1px); }
@@ -352,6 +355,14 @@ export function GlobalStyles() {
       .yyc-web-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
       .yyc-web-form .yyc-input { flex: 1 1 200px; min-width: 0; }
       .yyc-web-block { margin-top: 10px; }
+      .yyc-cause-hint { margin-bottom: 4px; font-size: 12.5px; color: ${P.sub}; }
+      .yyc-cause { display: flex; align-items: center; gap: 8px; }
+      .yyc-cause label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; min-height: 32px; cursor: pointer; overflow-wrap: anywhere; }
+      .yyc-cause input[type="checkbox"] { flex-shrink: 0; width: 18px; height: 18px; accent-color: ${P.crimson}; cursor: pointer; }
+      .yyc-cause em { margin-left: 4px; font-style: normal; font-size: 11px; font-weight: 700; color: ${P.sub}; }
+      .yyc-cause a { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; font-size: 11.5px; font-weight: 700; color: ${P.crimsonText}; }
+      .yyc-cause-go { margin-top: 10px; min-height: 40px; }
+      @media (max-width: 899px) { .yyc-cause label, .yyc-cause a, .yyc-cause-go { min-height: 44px; } .yyc-cause a { min-width: 44px; } }
       .yyc-web-sub { margin-bottom: 4px; font-size: 11.5px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; color: ${P.sub}; }
       .yyc-web-n { font-weight: 700; font-variant-numeric: tabular-nums; }
       .yyc-web-domain { color: ${P.sub}; }

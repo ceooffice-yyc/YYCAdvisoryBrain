@@ -4,7 +4,7 @@ import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "re
 import { addLever, hasClaimText, removeLever, splitClaim, undoRemoveLever } from "../claim.js";
 import { isTicked, itemFlags, saveMany, summarizeTicked } from "../bulkSave.js";
 import { planSplit } from "../compilationSplit.js";
-import { FULL_TEXT_LIMIT } from "../extractionNotices.js";
+import { FULL_TEXT_LIMIT, pageGapNotice } from "../extractionNotices.js";
 import ClaimFields from "../ClaimFields.jsx";
 import { P, S, TYPE_COLORS } from "../theme.js";
 import { detectMnaDocument, mnaSectionKind } from "../pipeline/headings.js";
@@ -547,6 +547,8 @@ export function KnowledgePanel({
   };
 
   // builds and stores ONE document with its records, with no screen changes; used by the single "Confirm & save" and by "Save selected"
+  /* The material is saved either way; this only says when its search index could not be built (Gemini down, a limit hit). */
+  const warnIfNotIndexed = (out) => { const i = out && out.indexed; if (i && (i.failed || i.embedError)) flash(t.notIndexed, "error"); };
   const saveExtraction = async ({ extraction: ex, text: fullText, html: fullHtml, title: fallbackTitle }) => {
     const id = uid();
     const doc = {
@@ -574,7 +576,9 @@ export function KnowledgePanel({
         records.push(normalizeOther({ id: uid(), status: "active", created_by: me(), doc_id: id, doc_title: doc.title, ...clean }));
       }
     });
-    await window.db.saveDocument(doc, records);
+    const out = await window.db.saveDocument(doc, records);
+    warnIfNotIndexed(out);
+    if (pageGapNotice(fullText, fullHtml).length) flash(t.pageGap, "error"); // also covers a bulk save, which skips the review screen
     return doc;
   };
 
@@ -747,7 +751,7 @@ export function KnowledgePanel({
         .filter((l) => leverKeys.includes(l.lever) && ((l.claim_en || "").trim() || (l.claim_zh || "").trim()))
         .map((l) => normalizeOther({ status: "active", ...l, doc_title: editDoc.title }));
       // records of this document that are no longer on the edit screen (removed, or emptied) stay in storage, marked deleted
-      await window.db.updateDocument(docToSave, mine);
+      warnIfNotIndexed(await window.db.updateDocument(docToSave, mine));
       await refreshKB();
       setMode("list"); setEditDoc(null); setEditLevers([]);
       flash(t.saved);
@@ -1127,6 +1131,7 @@ export function KnowledgePanel({
       industry_sub: extraction.industry_sub,
     };
     const { main, sub } = parseIndustry(extraction.industry || "", previewMeta);
+    const notices = [...(extraction.notices || []), ...pageGapNotice(text, html)]; // what to check before saving, including a page that lost part of the text
     // take a record out before saving (it can be brought back with Undo); nothing is saved until "Save"
     const dropRecord = (i) => { setExtraction((x) => removeLever(x, i)); setReviewEpoch((n) => n + 1); };
     const restoreRecord = () => { setExtraction((x) => undoRemoveLever(x)); setReviewEpoch((n) => n + 1); };
@@ -1146,10 +1151,10 @@ export function KnowledgePanel({
           </div>
         </div>
 
-        {(extraction.notices || []).length > 0 && (
-          <div role="status" style={{ marginBottom: 14, padding: "10px 14px", borderRadius: 10, fontSize: 12.5, lineHeight: 1.6, background: (extraction.notices || []).some((n) => n.level === "warn") ? P.goldSoft : P.wash, border: `1px solid ${(extraction.notices || []).some((n) => n.level === "warn") ? P.gold : P.lineDark}` }}>
+        {notices.length > 0 && (
+          <div role="status" style={{ marginBottom: 14, padding: "10px 14px", borderRadius: 10, fontSize: 12.5, lineHeight: 1.6, background: notices.some((n) => n.level === "warn") ? P.goldSoft : P.wash, border: `1px solid ${notices.some((n) => n.level === "warn") ? P.gold : P.lineDark}` }}>
             <div style={{ fontWeight: 750, marginBottom: 4 }}>{t.noticesTitle}</div>
-            {(extraction.notices || []).map((n, k) => (
+            {notices.map((n, k) => (
               <div key={k} style={{ marginTop: k ? 6 : 0 }}>{n.level === "warn" ? "⚠ " : "ℹ "}{n.text}</div>
             ))}
           </div>

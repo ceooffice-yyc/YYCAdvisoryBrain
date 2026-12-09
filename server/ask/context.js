@@ -9,7 +9,7 @@ const RECORDS_BUDGET = 4500;          // of which at most this much for lever re
 const trimTo = (s, n) => (String(s || '').length > n ? `${String(s).slice(0, n - 1).trimEnd()}…` : String(s || ''));
 
 /* Lever records most related to the question. They are short, curated claims, so a few of them carry a lot of signal. */
-export function rankRecords({ question, keywordText, records, titleOf, limit, lever = null, diverse = false }) {
+export function rankRecords({ question, keywordText, records, titleOf, limit, lever = null, diverse = false, focusIds = [] }) {
   let pool = (records || []).filter((r) => titleOf(r.doc_id));
   // "10 volume strategies" asks for records of ONE lever: only those, even if some do not use the word in their text
   const inLever = lever ? pool.filter((r) => r.lever === lever) : [];
@@ -19,6 +19,9 @@ export function rankRecords({ question, keywordText, records, titleOf, limit, le
     const have = new Set(ranked.map((x) => x.item.id));
     ranked = [...ranked, ...pool.filter((r) => !have.has(r.id)).map((item) => ({ item, score: 0.0001 }))];
   }
+  // the documents the person is asking about come first, all of them; the rules below only shape what fills the remaining places
+  const focus = ranked.filter((x) => focusIds.includes(x.item.doc_id));
+  ranked = ranked.filter((x) => !focusIds.includes(x.item.doc_id));
   if (diverse) { // a list should show different companies: at most 2 per document first, then fill up
     const perDoc = new Map();
     const first = [];
@@ -29,7 +32,7 @@ export function rankRecords({ question, keywordText, records, titleOf, limit, le
     }
     ranked = [...first, ...rest];
   }
-  return ranked.slice(0, limit).map(({ item, score }) => ({ ...item, _score: score }));
+  return [...focus, ...ranked].slice(0, limit).map(({ item, score }) => ({ ...item, _score: score }));
 }
 
 const impactText = (r) => {

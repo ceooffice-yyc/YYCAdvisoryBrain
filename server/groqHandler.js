@@ -6,6 +6,7 @@
 // rebuilt from a fixed list of fields, and sizes are capped. On a hosted site with no sign-in configured it refuses to run at all.
 
 import { forwardToGroq, loadGroqKeys } from './groqProxy.js';
+import { withTrace } from './trace.js';
 import { authenticate } from './auth.js';
 import { dbConfigured } from './db.js';
 import { hit, waitFor, limitKey, clientIp, limitFrom } from './rateLimit.js';
@@ -97,7 +98,7 @@ export async function handleGroq(req, opts = {}) {
   if (!clean.ok) return json(400, { error: clean.error });
 
   try {
-    const { status, text, retryAfter } = await (opts.forward || forwardToGroq)(clean.body, { keys });
+    const { status, text, retryAfter } = await withTrace('document-processing', { env, userId: who && !String(who).startsWith('ip:') && !String(who).includes('@') ? who : null }, () => (opts.forward || forwardToGroq)(clean.body, { keys }));
     return { status, text, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...(retryAfter ? { 'retry-after': retryAfter } : {}) } };
   } catch (err) {
     console.error('Groq proxy error:', err && err.message);

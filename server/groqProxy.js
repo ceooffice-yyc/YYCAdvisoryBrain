@@ -8,7 +8,38 @@
 //   GROQ_API_KEY, GROQ_API_KEY_2 ... GROQ_API_KEY_9      one key per variable
 //   GROQ_API_KEYS                                        comma / space / newline separated list
 
+import { observe } from './trace.js';
+
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+
+/* what an AI call was for, told from the first words of its prompt (used by the usage monitor) */
+const STEPS = [
+  ['You prepare a question', 'question-analysis'],
+  ['You are the closed-book Q&A engine', 'write-answer'],
+  ['You are the closed-book engine', 'library-solutions'],
+  ['You read one message from a YYC advisor', 'find-company-to-research'],
+  ['You are the ingestion engine', 'extract-document'],
+  ['You classify business strategies', 'classify-strategies'],
+  ['Generate exactly 3 short example questions', 'example-questions'],
+  ['Review this proposed knowledge-base lever category', 'review-category'],
+];
+export const stepOf = (prompt) => (STEPS.find(([start]) => String(prompt || '').startsWith(start)) || [null, 'other-ai-call'])[1];
+
+const read = (text) => { try { return JSON.parse(text); } catch { return null; } };
+function noteCall(body, out, start) {
+  const sent = typeof body === 'string' ? read(body) : body;
+  const messages = (sent && sent.messages) || [];
+  const prompt = (messages[messages.length - 1] || {}).content || '';
+  const got = out.status === 200 ? read(out.text) : null;
+  const usage = (got && got.usage) || {};
+  observe({
+    type: 'generation', name: stepOf(prompt), model: sent && sent.model, start,
+    usage: { input: usage.prompt_tokens, output: usage.completion_tokens, total: usage.total_tokens },
+    error: out.status === 200 ? null : `Groq HTTP ${out.status}`,
+    metadata: { max_tokens: sent && sent.max_tokens, reasoning: sent && sent.reasoning_effort, cut_off: got && got.choices && got.choices[0] && got.choices[0].finish_reason === 'length' ? true : undefined },
+    input: prompt, output: got && got.choices && got.choices[0] && got.choices[0].message && got.choices[0].message.content,
+  });
+}
 
 export function loadGroqKeys(env = process.env) {
   const keys = [];
@@ -33,7 +64,14 @@ const benchedUntil = new Map();
 
 /* Forwards one chat-completion body to Groq. Resolves to { status, text, retryAfter } exactly like a single upstream call;
    `fetchImpl` / `keys` / `now` exist so the failover can be tested without the network. */
-export async function forwardToGroq(body, { keys = loadGroqKeys(), fetchImpl = fetch, now = Date.now, log = console.log } = {}) {
+export async function forwardToGroq(body, options) {
+  const start = Date.now();
+  const out = await sendToGroq(body, options);
+  noteCall(body, out, start);
+  return out;
+}
+
+async function sendToGroq(body, { keys = loadGroqKeys(), fetchImpl = fetch, now = Date.now, log = console.log } = {}) {
   if (!keys.length) return { status: 500, text: JSON.stringify({ error: 'No GROQ_API_KEY is configured on the server.' }), retryAfter: null };
   const payload = typeof body === 'string' ? body : JSON.stringify(body);
   const t = now();

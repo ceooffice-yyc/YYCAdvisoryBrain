@@ -260,8 +260,8 @@ export function makeRemoteDb(storage) {
     /* Load documents into memory in the background (hover, opening Ask the Brain). Never throws. */
     async warmDocuments(ids) { try { await db.getDocuments([...new Set(ids)].slice(0, DOC_MAX)); } catch { /* fetched when needed */ } },
 
-    async saveDocument(doc, records) { pre = null; await call("doc_save", { doc, records }); forgetDoc(doc.id); },
-    async updateDocument(doc, records) { await call("doc_update", { doc, records }); forgetDoc(doc.id); },
+    async saveDocument(doc, records) { pre = null; const out = await call("doc_save", { doc, records }); forgetDoc(doc.id); return out; },
+    async updateDocument(doc, records) { const out = await call("doc_update", { doc, records }); forgetDoc(doc.id); return out; },
     async deleteDocument(id) { await call("doc_delete", { id }); forgetDoc(id); },
     async saveRecord(rec) { pre = null; await call("record_save", { record: rec }); },
     async deleteRecord(id) { pre = null; await call("record_delete", { id }); },
@@ -300,6 +300,9 @@ export function makeRemoteDb(storage) {
       for (let i = 0; i < lib.index.length; i += 20) out.push(...((await call("documents", { ids: lib.index.slice(i, i + 20).map((d) => d.id) })).docs || []));
       return { config: lib.config, index: lib.index, levers: lib.records, docs: out };
     },
+
+    async indexStatus() { return call("index_status"); }, // admin: which materials can be found by meaning
+    async indexRepair() { return call("index_repair"); }, // admin: rebuild what is missing; ask again while `left` is above zero
 
     async gapList() { return ((await call("gap_list")).log || []).map((g) => ({ q: g.q, at: g.at })); },
     async gapAdd(question) { await call("gap_add", { question }); },

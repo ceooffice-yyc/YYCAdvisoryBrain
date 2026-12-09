@@ -4,8 +4,9 @@
 import { useState } from "react";
 import { Icon } from "../ui/Icon.jsx";
 import { MarkdownLite } from "../ui/MarkdownLite.jsx";
+import { CausePicker } from "./CausePicker.jsx";
 
-export function WebResearch({ web, t, onRerun, busy }) {
+export function WebResearch({ web, t, onRerun, onFind, busy }) {
   const [asking, setAsking] = useState(false);
   const [name, setName] = useState("");
   if (!web || !web.status) return null;
@@ -50,6 +51,7 @@ export function WebResearch({ web, t, onRerun, busy }) {
           <MarkdownLite text={web.snapshot} sources={sources} />
         </div>
       )}
+      {ok && <CausePicker causes={web.causes} sources={sources} t={t} busy={busy} onFind={(chosen) => onFind(chosen, web.issue)} />}
       {web.solutions && (
         <div className="yyc-web-block">
           <MarkdownLite text={web.solutions} sources={sources} />

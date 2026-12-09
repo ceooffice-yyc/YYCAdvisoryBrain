@@ -11,10 +11,10 @@ const fallbackRetriever = (sb) => (fallback ||= makeLocalRetriever(() => loadDoc
 
 /* sb: the Supabase service client. Returns the `deps` object runAsk() expects. */
 export function makeServerDeps(sb, env, llm, { log = console.error } = {}) {
-  async function retrieve({ question, keywords, taggedIds }) {
+  async function retrieve({ question, standalone, keywords, taggedIds }) {
     let found = null;
     try {
-      found = await searchChunks(sb, env, question, keywords);
+      found = await searchChunks(sb, env, question, keywords, { standalone });
     } catch (e) {
       log('indexed search failed, using the in-memory fallback:', e.message);
     }

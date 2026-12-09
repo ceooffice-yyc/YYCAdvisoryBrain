@@ -18,12 +18,14 @@
 // "Delete" only marks the row deleted; it then disappears from every read, and the data stays in the table.
 
 import { createClient } from '@supabase/supabase-js';
+import { withTrace } from './trace.js';
 import { authConfigured, authenticate, clearAuthCache } from './auth.js';
 import * as acct from './accounts.js';
 import { webEnabled } from './ask/web.js';
 import { cleanDocHtml, cleanerReady } from './sanitize.js';
+import { fitHtml } from './htmlCheck.js';
 import { hit, waitFor, limitKey, clientIp as ipOf, limitFrom } from './rateLimit.js';
-import { reindexDocSafe, deleteDocChunks } from './indexing.js';
+import { reindexDocSafe, deleteDocChunks, indexStatus, repairIndex } from './indexing.js';
 
 export const dbConfigured = (env = process.env) => !!(String(env.SUPABASE_URL || '').trim() && String(env.SUPABASE_SERVICE_ROLE_KEY || '').trim());
 export const guestAllowed = (env = process.env) => String(env.ALLOW_GUEST || '').trim().toLowerCase() === 'true'; // off unless switched on: a missing setting must never open the library
@@ -80,7 +82,7 @@ function docToRow(d, by) {
     id: d.id, title: str(d.title, 500) || '', doc_type: str(d.doc_type, 60), industry: str(d.industry, 300), industry_main: str(d.industry_main, 300),
     industry_sub: str(d.industry_sub, 300), language: str(d.language, 20), problem_signature: str(d.problem_signature, 3000),
     sections: cleanSections(d.sections), full_text: str(d.full_text, 400000) || '', // scripts and anything else unsafe are removed before the HTML copy is stored; if the cleaner is unavailable the column is left alone (an existing copy is kept, nothing unchecked is written)
-    ...(cleanerReady() ? { html: str(cleanDocHtml(str(d.html, 400000) || ''), 400000) || '' } : {}),
+    ...(cleanerReady() ? { html: fitHtml(cleanDocHtml(fitHtml(String(d.html ?? ''), 400000).html), 400000).html } : {}),
     created: Number.isFinite(Number(d.created)) ? Number(d.created) : Date.now(),
     status: 'active', deleted_at: null, deleted_by: null, updated_by: by, updated_at: nowIso(),
   };
@@ -331,6 +333,15 @@ const OPS = {
       return {};
     },
   },
+  index_status: { level: 'admin', run: async ({ sb, env }) => indexStatus(sb, env) }, // which materials can be found by meaning, and which cannot yet
+  index_repair: { // rebuilds the search index of the materials that need it; the screen asks again while 'left' is above zero
+    level: 'admin',
+    run: async ({ sb, user, env }) => {
+      const out = await repairIndex(sb, env);
+      if (out.fixed.length || out.failed.length) await acct.logEvent(sb, user.email, 'index_repair', null, { fixed: out.fixed.length, failed: out.failed.length });
+      return out;
+    },
+  },
   trash_list: { level: 'admin', run: async ({ sb }) => trashList(sb) },
   doc_restore: { level: 'admin', run: async ({ sb, user, env }, a) => { const id = trim(a.id, 100); if (!id) throw bad('Bad id'); return restoreDoc(sb, user, env, id); } },
   record_restore: { level: 'admin', run: async ({ sb, user }, a) => { const id = trim(a.id, 100); if (!id) throw bad('Bad id'); return restoreRecord(sb, user, id); } },
@@ -487,7 +498,7 @@ export async function handleDb(req, { env = process.env, now = Date.now } = {}) 
   if (op.level === 'admin' && !user.isAdmin) return json(403, { error: 'You need an admin account to do that.' });
 
   try {
-    const out = await op.run({ sb: getClient(env), user, now, env, headers: req.headers || {}, ip: clientIp(req) }, req.body || {});
+    const out = await withTrace('library-save', { env, userId: user.id }, () => op.run({ sb: getClient(env), user, now, env, headers: req.headers || {}, ip: clientIp(req) }, req.body || {}));
     return json(200, out || {});
   } catch (err) {
     if (err instanceof acct.AccountError && err.status >= 500) { console.error('accounts error:', err.message); return json(err.status, { error: op.level === 'public' ? 'The request could not be saved. Please try again later.' : err.message }); }

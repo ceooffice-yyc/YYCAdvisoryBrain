@@ -53,14 +53,21 @@ export async function runAsk(input, deps) {
   } catch (e) {
     throw new AskError('retrieval_failed', `Search failed: ${e.message}`);
   }
-  const analysis = await analyzeQuestion(question, history, deps.llm, { levers: [...new Set(records.map((r) => r.lever))].filter((l) => l !== 'others') }); // "others" is the catch-all, never a lever the person named
+  // documents the person is asking about: tagged with @ in this message, or carried over from an earlier one by the chat screen
+  const taggedIds = Array.isArray(input.taggedIds) ? input.taggedIds.slice(0, 5) : [];
+  const about = taggedIds.map((id) => (index.find((d) => d.id === id) || {}).title).filter(Boolean);
+  const analysis = await analyzeQuestion(question, history, deps.llm, { about, levers: [...new Set(records.map((r) => r.lever))].filter((l) => l !== 'others') }); // "others" is the catch-all, never a lever the person named
   const t1 = now();
+  // the search must not depend on the AI remembering the name: add it if neither the question nor the rewrite has it
+  const named = `${question} ${analysis.standalone}`.toLowerCase();
+  if (about.length && !about.some((title) => named.includes(title.toLowerCase()))) analysis.standalone = `${analysis.standalone} (about ${about.join(', ')})`;
   const hints = searchHints(analysis, question);
   const keywordText = hints.join(' ');
 
   let retrieval;
   try {
-    retrieval = await deps.retrieve({ question, standalone: analysis.standalone, keywords: hints, taggedIds: Array.isArray(input.taggedIds) ? input.taggedIds.slice(0, 5) : [] });
+    // a rewrite is only trusted when there is a conversation to resolve; a first question is searched exactly as typed
+    retrieval = await deps.retrieve({ question, standalone: history ? analysis.standalone : question, keywords: hints, taggedIds });
   } catch (e) {
     throw new AskError('retrieval_failed', `Search failed: ${e.message}`);
   }
@@ -72,7 +79,7 @@ export async function runAsk(input, deps) {
   const isList = analysis.intent === 'list';
   const ranked = rankRecords({
     question, keywordText, records, titleOf: (id) => docs.get(id) && docs.get(id).title,
-    limit: isList ? analysis.count : 6, lever: isList ? analysis.lever : null, diverse: isList,
+    limit: isList ? analysis.count : 6, lever: isList ? analysis.lever : null, diverse: isList, focusIds: taggedIds,
   });
 
   const base = {
@@ -82,7 +89,7 @@ export async function runAsk(input, deps) {
   if (!chunks.length && !ranked.length) return { ...empty, ...base, kind: 'answer', answerable: false, text: '', trace: { ms: { analysis: t1 - t0, retrieve: t2 - t1, answer: 0, total: now() - t0 } } };
 
   const context = buildContext({ chunks, docs, records: ranked });
-  const prompt = buildAnswerPrompt({ question, history, sourcesBlock: context.sourcesBlock, recordsBlock: context.recordsBlock, intent: analysis.intent, count: analysis.count });
+  const prompt = buildAnswerPrompt({ question, history, sourcesBlock: context.sourcesBlock, recordsBlock: context.recordsBlock, intent: analysis.intent, count: analysis.count, about });
   const raw = await deps.llm.json(prompt, { maxTokens: 2000, retries: 1, expectedOutput: 800 });
   const t3 = now();
 

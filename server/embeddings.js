@@ -5,6 +5,8 @@
 // Vectors are cut to EMBEDDING_DIMS (768) and normalised here, as Google requires for any size other than the default 3072.
 // If you ever change the model or the size: change EMBEDDING_DIMS, the vector(768) columns in supabase/schema.sql, then re-run `npm run reindex`.
 
+import { observe } from './trace.js';
+
 export const EMBEDDING_MODEL = 'gemini-embedding-001';
 export const EMBEDDING_DIMS = 768;
 
@@ -56,7 +58,24 @@ const toVector = (e) => {
 };
 
 /* texts -> array of normalised vectors (same order). taskType: 'RETRIEVAL_DOCUMENT' for stored chunks, 'RETRIEVAL_QUERY' for questions. */
-export async function embedTexts(texts, { taskType = 'RETRIEVAL_DOCUMENT', env = process.env, fetchImpl = fetch } = {}) {
+export async function embedTexts(texts, options = {}) {
+  const start = Date.now();
+  const chars = texts.reduce((sum, t) => sum + String(t).length, 0);
+  const note = (error) => observe({
+    type: 'embedding', name: options.taskType === 'RETRIEVAL_QUERY' ? 'embed-question' : 'embed-document', model: EMBEDDING_MODEL, start, error,
+    usage: error ? {} : { input: Math.ceil(chars / 3.5), total: Math.ceil(chars / 3.5) }, metadata: { texts: texts.length, tokens_are_estimated: true }, input: texts.join('\n---\n'),
+  });
+  try {
+    const out = await requestEmbeddings(texts, options);
+    note(null);
+    return out;
+  } catch (e) {
+    note(e.status ? `Gemini HTTP ${e.status}` : 'Gemini request failed');
+    throw e;
+  }
+}
+
+async function requestEmbeddings(texts, { taskType = 'RETRIEVAL_DOCUMENT', env = process.env, fetchImpl = fetch } = {}) {
   if (!embeddingsConfigured(env)) throw new EmbeddingError('GEMINI_API_KEY is not set');
   const out = [];
   for (let i = 0; i < texts.length; i += BATCH) {
@@ -82,5 +101,5 @@ export async function embedTexts(texts, { taskType = 'RETRIEVAL_DOCUMENT', env =
   return out;
 }
 
-/* What is embedded for a stored chunk: the title and section heading give a short chunk its context. */
-export const chunkEmbeddingText = (c) => `${c.title || ''}${c.heading ? ` - ${c.heading}` : ''}\n${c.text}`;
+/* What is embedded for a stored chunk: the title, industry and section heading give a short chunk its context. */
+export const chunkEmbeddingText = (c) => `${c.context || c.title || ''}${c.heading ? ` - ${c.heading}` : ''}\n${c.text}`;

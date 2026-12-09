@@ -12,6 +12,8 @@
 //
 // Nothing here throws to the caller: a problem becomes { status: "unavailable" | "partial", notes } and the library answer is returned as usual.
 
+import { observe } from '../trace.js';
+
 const BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_FALLBACKS = 'gemini-3.5-flash,gemini-3.1-flash-lite';
@@ -90,6 +92,8 @@ CONFIDENCE: <high, medium or low> - <one short reason; say if other companies sh
 - up to 5 short bullets: what it does, its size, its ownership or listing, where it operates
 ### Signals relevant to ${f.issue || 'its finances'}
 - up to 4 short bullets, each with its year; write "- Nothing relevant found." if there is none
+### Possible causes
+- up to 4 possible causes of ${f.issue || 'its finances'}, one per bullet. Start each with "Reported:" if a source says it about THIS company, or "Typical:" if it is a common cause for this kind of business that you found in search.
 Keep each bullet under 25 words.`;
 
 const solutionsPrompt = (f, snap, internal) => `An advisor is about to meet ${snap && snap.matched ? `the management of ${snap.matched}` : 'a client'}. The issue: ${f.issue}.${f.industry ? ` Industry: ${f.industry}.` : ''}${f.country ? ` Country: ${f.country}.` : ''}
@@ -122,7 +126,28 @@ function classify(status, apiStatus, message) {
   return ['unexpected', false];
 }
 
-async function callGemini({ model, prompt, key, fetchImpl, timeoutMs }) {
+async function callGemini(call) {
+  const start = Date.now();
+  const note = (data, error) => {
+    const u = (data && data.usageMetadata) || {};
+    const output = (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0);
+    observe({
+      type: 'generation', name: call.prompt.startsWith('Research the company') ? 'online-company-search' : 'online-solutions-search', model: call.model, start, error,
+      usage: data ? { input: u.promptTokenCount, output, total: u.totalTokenCount } : {}, metadata: { google_search: true }, input: call.prompt,
+      output: data && (((data.candidates || [])[0] || {}).content || { parts: [] }).parts?.map((p) => p.text || '').join(''),
+    });
+  };
+  try {
+    const data = await requestGemini(call);
+    note(data, null);
+    return data;
+  } catch (e) {
+    note(null, `Gemini: ${e.kind || 'failed'}`);
+    throw e;
+  }
+}
+
+async function requestGemini({ model, prompt, key, fetchImpl, timeoutMs }) {
   let res;
   try {
     res = await fetchImpl(`${BASE}/${encodeURIComponent(model)}:generateContent`, {
@@ -265,26 +290,45 @@ async function researchTagged(prompt, ctx, book) {
 
 /* ---------------------------------------------------------------- the two phases */
 const plainOf = (md) => String(md || '').replace(/\s*\[W\d+\]/g, '').replace(/[#*]/g, '').trim();
+/* the "Possible causes" list: the advisor ticks from it, so it is taken out of the text. "Reported" without a source is not accepted as reported. */
+const CAUSES_SECTION = /^###\s*Possible causes[^\n]*\n?([\s\S]*?)(?=^###|(?![\s\S]))/im;
+const readCauses = (text) => ((CAUSES_SECTION.exec(text) || [])[1] || '').split('\n')
+  .filter((line) => /^\s*(?:[-*•]|\d+\.)\s+/.test(line))
+  .map((line) => {
+    const sources = [...new Set([...line.matchAll(/\[W(\d+)\]/g)].map((m) => Number(m[1])))];
+    const body = line.replace(/\[W\d+\]/g, '').replace(/^\s*(?:[-*•]|\d+\.)\s+/, '').replace(/\*\*/g, '').trim();
+    const label = (/^(reported|typical)\s*:\s*/i.exec(body) || [''])[0];
+    return { text: body.slice(label.length).replace(/\s+([.,;])/g, '$1').trim().slice(0, 200), kind: /^reported/i.test(label) && sources.length ? 'reported' : 'typical', sources };
+  })
+  .filter((c) => c.text && !/^(nothing|none|not found|no )/i.test(c.text))
+  .slice(0, 4);
 const parseSnapshot = (text) => {
   const grab = (name) => { const m = new RegExp(`^\\s*${name}\\s*:\\s*(.+)$`, 'im').exec(text); return m ? m[1].replace(/\s*\[W\d+\]/g, '').trim() : ''; };
   const matchLine = grab('MATCH');
   const found = matchLine && !/^not found\b/i.test(matchLine);
   const conf = (/^(high|medium|low)\b/i.exec(grab('CONFIDENCE')) || [])[1];
   const body = text.replace(/^\s*(MATCH|CONFIDENCE)\s*:.*$/gim, '').replace(/\n{3,}/g, '\n\n').trim();
-  return { matched: found ? matchLine.slice(0, 160) : '', confidence: conf ? conf.toLowerCase() : '', body, plain: plainOf(body).slice(0, 1500) };
+  return { matched: found ? matchLine.slice(0, 160) : '', confidence: conf ? conf.toLowerCase() : '', body: body.replace(CAUSES_SECTION, '').trim(), causes: readCauses(body), plain: plainOf(body).slice(0, 1500) };
 };
 
+/* A follow-up that points back at the company without naming it. */
+const REFERS_BACK = /\b(they|them|their|(?:this|that|the) (?:company|client|business))\b|他们|该公司|这家公司/i;
+
 /* Phase 1: runs while the library answer is being written. Never throws. */
-export function startOnline({ question, history, company, env = process.env, llm, fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now, log = console.error }) {
+export function startOnline({ question, history, company, lastCompany, env = process.env, llm, fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now, log = console.error }) {
   const state = { focus: { company: '', country: '', industry: '', issue: '' }, snap: null, book: new SourceBook(), queries: [], notes: [], failure: '', model: '', t0: now(), env, fetchImpl, sleep, log, deadline: now() + (Number(env.WEB_BUDGET_SEC) > 0 ? Number(env.WEB_BUDGET_SEC) * 1000 : BUDGET_MS), skipped: '' };
   const done = (async () => {
     try {
       const texts = [question, history || ''];
       let focus = { company: '', country: '', industry: '', issue: '' };
-      try { focus = cleanFocus(await llm.json(FOCUS_PROMPT(question, history), { maxTokens: 220, retries: 0, waitOnLimit: false, expectedOutput: 80 }), texts); }
+      let read = false;
+      try { focus = cleanFocus(await llm.json(FOCUS_PROMPT(question, history), { maxTokens: 220, retries: 0, waitOnLimit: false, expectedOutput: 80 }), texts); read = true; }
       catch (e) { log(`online focus failed: ${e && e.message}`); }
       const override = cleanFocus({ company }, [company || '']).company; // a company the person typed (Wrong company?) is used as typed
       if (override) focus.company = override;
+      // the company researched earlier in this chat, when this message names none. Not when the message could not be read (it may name
+      // a different one), and not for a remark that has no problem in it and does not point back at the company (a search costs money).
+      else if (!focus.company && lastCompany && read && (focus.issue || REFERS_BACK.test(question))) focus.company = cleanFocus({ company: lastCompany }, [lastCompany]).company;
       state.focus = focus;
       if (!focus.company && !focus.issue) { state.skipped = 'I could not tell which company or problem to research. Name the company and the problem, or use "Wrong company?".'; return state; }
       if (!focus.company) return state; // no company: only the solutions step runs
@@ -304,12 +348,13 @@ export function startOnline({ question, history, company, env = process.env, llm
 
 /* Phase 2: after the library answer is ready. Returns the object the screen shows. Never throws. */
 export async function finishOnline(state, { internalText = '' } = {}) {
-  const out = { status: 'unavailable', company: { asked: state.focus.company, matched: '', confidence: '' }, issue: state.focus.issue, snapshot: '', solutions: '', sources: [], queries: [], provider: 'gemini', model: state.model, notes: [...state.notes], ms: 0 };
+  const out = { status: 'unavailable', company: { asked: state.focus.company, matched: '', confidence: '' }, issue: state.focus.issue, snapshot: '', causes: [], solutions: '', sources: [], queries: [], provider: 'gemini', model: state.model, notes: [...state.notes], ms: 0 };
   const finish = () => { out.sources = state.book.list; out.queries = [...new Set([...state.queries, ...out.queries])].slice(0, 6); out.ms = Date.now() - state.t0; return out; };
   if (state.skipped) { out.status = 'skipped'; out.notes = [state.skipped]; return finish(); }
   if (state.snap) {
     out.company.matched = state.snap.matched; out.company.confidence = state.snap.confidence;
     out.snapshot = state.snap.matched ? state.snap.body.slice(0, 4000) : '';
+    out.causes = state.snap.matched ? state.snap.causes : [];
     if (!state.snap.matched) out.notes.push(`I could not find "${state.focus.company}" online. Try the exact registered name, or the website.`);
   }
   const focus = { ...state.focus, issue: state.focus.issue || 'its finances' };

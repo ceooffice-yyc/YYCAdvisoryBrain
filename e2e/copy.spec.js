@@ -114,7 +114,7 @@ test('UX-01 an Ask the Brain answer copies as plain text with the question and i
   const copy = page.getByRole('button', { name: 'Copy answer' });
   await expect(copy).toBeVisible({ timeout: 15_000 });
   await copy.click();
-  await expect(page.getByRole('status').filter({ hasText: 'Answer copied, with its sources' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Answer copied with its sources' })).toBeVisible();
   const text = (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'); // Windows keeps line breaks as CRLF on the clipboard
   expect(text).toContain('Question: How did the bakery handle delivery fees?');
   expect(text).toContain('The bakery added a small delivery fee.'); // the ** markers are gone

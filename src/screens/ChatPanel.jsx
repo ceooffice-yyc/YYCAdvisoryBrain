@@ -27,6 +27,25 @@ function sourceCounts(m, t) {
   const web = ((m.web && m.web.sources) || []).length;
   return { total: lib + web, any: lib > 0 || web > 0 || (m.evidence || []).length > 0 || (m.retrieved || []).length > 0, label: [lib ? `${lib} ${t.srcLibCount}` : "", web ? `${web} ${t.srcWebCount}` : ""].filter(Boolean).join(" · ") };
 }
+/* The @ tag stays for follow-up questions: each question remembers what it was about, and the next one starts from there. */
+const carriedTags = (msgs, index) => {
+  const last = [...msgs].reverse().find((m) => m.role === "user" && Array.isArray(m.tags));
+  return ((last && last.tags) || []).filter((tag) => index.some((d) => d.id === tag.id)); // a deleted document is let go
+};
+/* A follow-up that names a different material ("and YETI?") is no longer about the carried one. */
+const namesAnother = (question, index, tags) => index.some((d) => {
+  const name = String(d.title || "").split(/\(|:| [-–—] /)[0].trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return name.length > 2 && !tags.some((tag) => tag.id === d.id) && new RegExp(`(^|[^a-z0-9])${name}($|[^a-z0-9])`, "i").test(question);
+});
+/* The company last researched online in this chat, until the person removes it. */
+const carriedCompany = (msgs) => {
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    if (msgs[i].companyDropped) return "";
+    const asked = msgs[i].web && msgs[i].web.company && msgs[i].web.company.asked;
+    if (asked) return asked;
+  }
+  return "";
+};
 const needsDisclaimer = (m) => m.role === "ai" && !m.greeting && ((!m.refused && !!m.text) || webWorked(m));
 
 export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }) {
@@ -145,6 +164,15 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
   const webActive = webOn && webAvailable;
   const flipWeb = (on) => { setWebOn(on); writeWebPref(on); };
 
+  const carried = carriedTags(msgs, index);
+  const dropCarried = (id) => setMsgs((ms) => {
+    const at = ms.findLastIndex((m) => m.role === "user" && Array.isArray(m.tags));
+    return ms.map((m, k) => (k === at ? { ...m, tags: m.tags.filter((tag) => tag.id !== id) } : m));
+  });
+
+  const company = webActive ? carriedCompany(msgs) : "";
+  const dropCompany = () => setMsgs((ms) => ms.map((m, k) => (k === ms.length - 1 ? { ...m, companyDropped: true } : m)));
+
   const send = async (forcedText) => {
     const question = (typeof forcedText === "string" ? forcedText : q).trim();
     if (!question || busy) return;
@@ -153,13 +181,16 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
       setMsgs((m) => [...m, { role: "user", text: question }, { role: "ai", text: t.greetReply, greeting: true }]);
       return; // no search, no AI call, no log entry
     }
-    setMsgs((m) => [...m, { role: "user", text: question }]);
+    const typed = taggedDocs.filter((td) => question.includes(td.title));
+    const tags = typed.length ? typed : namesAnother(question, index, carried) ? [] : carried;
+    setMsgs((m) => [...m, { role: "user", text: question, tags }]);
     setBusy(true);
     const payload = {
       question,
       history: msgs.slice(-4).map((m) => ({ role: m.role, text: m.text || "" })),
-      taggedIds: taggedDocs.filter((td) => question.includes(td.title)).map((td) => td.id),
+      taggedIds: tags.map((tag) => tag.id),
       ...(webActive ? { web: true } : {}), // only when the switch is on: otherwise nothing online is ever asked
+      ...(company ? { lastCompany: company } : {}),
     };
     setTaggedDocs([]);
     try {
@@ -189,6 +220,21 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
     try {
       const r = await window.db.ask({ question, history: [], web: true, webOnly: true, company, internal: msgs[i].text || "" });
       setMsgs((ms) => [...ms, { role: "ai", text: "", web: r.web }]);
+    } catch (e) {
+      setMsgs((ms) => [...ms, { role: "ai", refused: true, text: describeAskError(e, t) }]);
+    }
+    setBusy(false);
+  };
+
+  /* "Find solutions in our library": search our own materials for the causes the advisor ticked. Nothing is searched online. */
+  const findSolutions = async (causes, issue) => {
+    if (busy) return;
+    const question = `${t.causeAsk} ${causes.map((c) => c.text).join("; ")}`.slice(0, 1900);
+    setMsgs((ms) => [...ms, { role: "user", text: question }]); // no "tags": a carried @ tag stays for the next question
+    setBusy(true);
+    try {
+      const r = await window.db.ask({ question, history: [], causes, issue });
+      setMsgs((ms) => [...ms, { role: "ai", text: r.text, citations: r.citations, evidence: r.evidence, retrieved: r.retrieved, unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, logId: r.logId }]);
     } catch (e) {
       setMsgs((ms) => [...ms, { role: "ai", refused: true, text: describeAskError(e, t) }]);
     }
@@ -273,11 +319,11 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
                       {m.uncited && <div>{t.uncitedNote}</div>}
                     </div>
                   )}
-                  {m.role === "ai" && m.web && <WebResearch web={m.web} t={t} busy={busy} onRerun={(c) => rerunWeb(i, c)} />}
+                  {m.role === "ai" && m.web && <WebResearch web={m.web} t={t} busy={busy} onRerun={(c) => rerunWeb(i, c)} onFind={findSolutions} />}
                   {m.role === "ai" && (canCopy(m) || m.logId || sourceCounts(m, t).any) && (
                     <div className="yyc-msg-actions">
                       {canCopy(m) && (
-                        <CopyButton className="yyc-chip-btn" showLabel label="Copy answer" done="Answer copied, with its sources"
+                        <CopyButton className="yyc-chip-btn" showLabel label="Copy answer" done="Answer copied with its sources"
                           getText={() => formatAnswer({ question: msgs[i - 1] && msgs[i - 1].role === "user" ? msgs[i - 1].text : "", answer: m.text, citations: m.citations, web: m.web, disclaimer: needsDisclaimer(m) ? t.aiDisclaimer : "", titleOf: (id) => (index.find((d) => d.id === id) || {}).title })} />
                       )}
                       {m.logId && (
@@ -307,7 +353,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
             <div className="yyc-msg-row">
               <div className="yyc-avatar is-ai"><Icon name="brain" size={13} /></div>
               <div className="yyc-typing"><span /><span /><span /></div>
-              {webActive && <span className="yyc-typing-note" role="status">{t.webSearching}</span>}
+              {webActive && !(msgs[msgs.length - 1] || {}).text?.startsWith(t.causeAsk) && <span className="yyc-typing-note" role="status">{t.webSearching}</span>}
             </div>
           )}
         </div>
@@ -336,6 +382,26 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
                   <button onClick={() => setTaggedDocs((tags) => tags.filter((x) => x.id !== td.id))}>×</button>
                 </span>
               ))}
+            </div>
+          )}
+          {((taggedDocs.length === 0 && carried.length > 0) || company) && (
+            <div className="yyc-carried-row">
+              {taggedDocs.length === 0 && carried.length > 0 && <span className="yyc-carried-label">{t.askingAbout}</span>}
+              {taggedDocs.length === 0 && carried.map((tag) => (
+                <span key={tag.id} className="yyc-tag-chip">
+                  {tag.title}
+                  <button type="button" aria-label={`${t.askingStop} ${tag.title}`} title={`${t.askingStop} ${tag.title}`} onClick={() => dropCarried(tag.id)}>×</button>
+                </span>
+              ))}
+              {company && (
+                <>
+                  <span className="yyc-carried-label">{t.askingOnline}</span>
+                  <span className="yyc-tag-chip">
+                    {company}
+                    <button type="button" aria-label={`${t.askingStop} ${company}`} title={`${t.askingStop} ${company}`} onClick={dropCompany}>×</button>
+                  </span>
+                </>
+              )}
             </div>
           )}
           <div className="yyc-web-row">

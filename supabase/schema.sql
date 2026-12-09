@@ -133,12 +133,27 @@ create table if not exists public.doc_chunks (
   pos             integer not null,                  -- order of the chunk inside its document
   heading         text not null default '',          -- the section heading the chunk sits under
   content         text not null,
-  fts             tsvector generated always as (to_tsvector('english', coalesce(heading, '') || ' ' || content)) stored,
+  context         text not null default '',          -- the material's title and industry, so the company name is searchable in every chunk
+  chunk_version   smallint not null default 1,       -- which version of server/chunking.js cut it (the Search index screen offers a rebuild when it is old)
+  fts             tsvector generated always as (to_tsvector('english', coalesce(context, '') || ' ' || coalesce(heading, '') || ' ' || content)) stored,
   embedding       vector(768),                       -- null until embedded (keyword search still works without it)
   embedding_model text,
   updated_at      timestamptz not null default now(),
   unique (doc_id, pos)
 );
+-- A database made before chunking version 2 has no context / chunk_version columns, and its fts column does not include the context. Fix that once
+-- (the search text is rebuilt from the existing chunks at once; then use Repair now on the Gap Log screen to re-cut the materials). Safe to run again.
+do $$
+begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'doc_chunks' and column_name = 'context') then
+    drop index if exists public.doc_chunks_fts_idx;
+    alter table public.doc_chunks add column context text not null default '';
+    alter table public.doc_chunks add column chunk_version smallint not null default 1;
+    alter table public.doc_chunks drop column fts;
+    alter table public.doc_chunks add column fts tsvector generated always as (to_tsvector('english', coalesce(context, '') || ' ' || coalesce(heading, '') || ' ' || content)) stored;
+  end if;
+end
+$$;
 create index if not exists doc_chunks_fts_idx on public.doc_chunks using gin (fts);
 create index if not exists doc_chunks_emb_idx on public.doc_chunks using hnsw (embedding vector_cosine_ops);
 alter table public.doc_chunks enable row level security;   -- no policies: only the server (service-role key) can read or write
