@@ -23,6 +23,7 @@ import { rankRecords, buildContext } from './context.js';
 import { buildAnswerPrompt } from './prompt.js';
 import { finalizeAnswer } from './postprocess.js';
 import { stepLog } from './steps.js';
+import { isMore, quickAnswer, NOTHING_MORE, MORE_OF_WHAT } from './quick.js';
 
 export class AskError extends Error {
   constructor(kind, message, extra = {}) { super(message); this.kind = kind; Object.assign(this, extra); }
@@ -40,6 +41,9 @@ export function formatHistory(history) {
 
 const empty = { citations: [], evidence: [], closest: null, retrieved: [], unsupportedFigures: [], uncited: false };
 
+/* an answer written from the library's own data: no search, no AI call, nothing to cite */
+const fromLibrary = (text, question, ms) => ({ ...empty, kind: 'library', answerable: true, text, notes: { intent: 'library', standalone: question, keywords: [], mode: 'library' }, trace: { ms: { total: ms } } });
+
 export async function runAsk(input, deps) {
   const now = deps.now || Date.now;
   const t0 = now();
@@ -47,7 +51,7 @@ export async function runAsk(input, deps) {
   if (!question) throw new AskError('bad_request', 'Empty question');
   if (isSmallTalk(question)) return { ...empty, kind: 'greeting', answerable: true, text: GREETING_REPLY, notes: {}, trace: {} };
 
-  const history = formatHistory(input.history);
+  let history = formatHistory(input.history);
   const steps = stepLog(deps.onStep, now);
   steps.start('understand');
   let records;
@@ -60,12 +64,29 @@ export async function runAsk(input, deps) {
   // documents the person is asking about: tagged with @ in this message, or carried over from an earlier one by the chat screen
   const taggedIds = Array.isArray(input.taggedIds) ? input.taggedIds.slice(0, 5) : [];
   const about = taggedIds.map((id) => (index.find((d) => d.id === id) || {}).title).filter(Boolean);
-  const analysis = await analyzeQuestion(question, history, deps.llm, { about, levers: [...new Set(records.map((r) => r.lever))].filter((l) => l !== 'others') }); // "others" is the catch-all, never a lever the person named
+
+  const quick = taggedIds.length ? null : quickAnswer(question, { records, index });
+  if (quick) return fromLibrary(quick, question, now() - t0);
+
+  // "got more?": the same search as the question before it, without the materials already given
+  const more = !taggedIds.length && isMore(question);
+  let asked = question;
+  let seen = new Set();
+  if (more) {
+    const before = (Array.isArray(input.history) ? input.history : []).filter((m) => m && m.role === 'user' && !isMore(m.text)).pop();
+    if (!before) return fromLibrary(MORE_OF_WHAT, question, now() - t0);
+    asked = String(before.text).slice(0, MAX_QUESTION);
+    history = '';
+    seen = new Set(Array.isArray(input.seenIds) ? input.seenIds : []);
+    records = records.filter((r) => !seen.has(r.doc_id));
+  }
+  const analysis = await analyzeQuestion(asked, history, deps.llm, { about, levers: [...new Set(records.map((r) => r.lever))].filter((l) => l !== 'others') }); // "others" is the catch-all, never a lever the person named
   const t1 = now();
   // the search must not depend on the AI remembering the name: add it if neither the question nor the rewrite has it
-  const named = `${question} ${analysis.standalone}`.toLowerCase();
+  const named = `${asked} ${analysis.standalone}`.toLowerCase();
   if (about.length && !about.some((title) => named.includes(title.toLowerCase()))) analysis.standalone = `${analysis.standalone} (about ${about.join(', ')})`;
-  const hints = searchHints(analysis, question);
+  if (more) analysis.intent = 'list';
+  const hints = searchHints(analysis, asked);
   const keywordText = hints.join(' ');
   steps.end('understand', { intent: analysis.intent, standalone: analysis.standalone, keywords: (analysis.keywords || []).slice(0, 8) });
   steps.start('search');
@@ -73,7 +94,7 @@ export async function runAsk(input, deps) {
   let retrieval;
   try {
     // a rewrite is only trusted when there is a conversation to resolve; a first question is searched exactly as typed
-    retrieval = await deps.retrieve({ question, standalone: history ? analysis.standalone : question, keywords: hints, taggedIds });
+    retrieval = await deps.retrieve({ question: asked, standalone: history ? analysis.standalone : asked, keywords: hints, taggedIds });
   } catch (e) {
     throw new AskError('retrieval_failed', `Search failed: ${e.message}`);
   }
@@ -81,10 +102,10 @@ export async function runAsk(input, deps) {
 
   const docs = new Map(index.map((d) => [d.id, { ...d, sections: [] }]));
   (retrieval.docs || []).forEach((d) => docs.set(d.id, { ...(docs.get(d.id) || {}), ...d }));
-  const chunks = (retrieval.chunks || []).filter((c) => docs.has(c.doc_id));
+  const chunks = (retrieval.chunks || []).filter((c) => docs.has(c.doc_id) && !seen.has(c.doc_id));
   const isList = analysis.intent === 'list';
   const ranked = rankRecords({
-    question, keywordText, records, titleOf: (id) => docs.get(id) && docs.get(id).title,
+    question: asked, keywordText, records, titleOf: (id) => docs.get(id) && docs.get(id).title,
     limit: isList ? analysis.count : 6, lever: isList ? analysis.lever : null, diverse: isList, focusIds: taggedIds,
   });
 
@@ -94,12 +115,13 @@ export async function runAsk(input, deps) {
   const base = {
     notes: { intent: analysis.intent, count: analysis.count, lever: analysis.lever || null, keywords: analysis.keywords, standalone: analysis.standalone, analysis: analysis.source, mode: retrieval.mode, chunks: chunks.length, records: ranked.length },
   };
+  if (more && !chunks.length && !ranked.length) return fromLibrary(NOTHING_MORE, question, now() - t0);
   // nothing at all was found: say so without spending an AI call
   if (!chunks.length && !ranked.length) return { ...empty, ...base, kind: 'answer', answerable: false, text: '', steps: steps.done, trace: { ms: { analysis: t1 - t0, retrieve: t2 - t1, answer: 0, total: now() - t0 } } };
 
   steps.start('write');
   const context = buildContext({ chunks, docs, records: ranked });
-  const prompt = buildAnswerPrompt({ question, history, sourcesBlock: context.sourcesBlock, recordsBlock: context.recordsBlock, intent: analysis.intent, count: analysis.count, about });
+  const prompt = buildAnswerPrompt({ question: more ? `${asked} (give other examples: the ones from other materials were already given)` : question, history, sourcesBlock: context.sourcesBlock, recordsBlock: context.recordsBlock, intent: analysis.intent, count: analysis.count, about });
   const raw = await deps.llm.json(prompt, { maxTokens: 2000, retries: 1, expectedOutput: 800 });
   const t3 = now();
   steps.end('write', { passages: context.usedChunks.length, records: context.usedRecords.length });
@@ -107,6 +129,7 @@ export async function runAsk(input, deps) {
 
   const final = finalizeAnswer({ raw, context, question, keywordText, docs, docIds: index.map((d) => d.id), mode: retrieval.mode, allChunks: chunks });
   steps.end('check', { sources: (final.citations || []).length, unmatched: (final.unsupportedFigures || []).length, covered: final.answerable !== false });
+  if (more && final.answerable === false) return fromLibrary(NOTHING_MORE, question, now() - t0); // not a gap in the library: it was answered a moment ago
   const seenDocs = new Map();
   [...chunks].sort((a, b) => b.score - a.score).forEach((c) => { if (!seenDocs.has(c.doc_id)) seenDocs.set(c.doc_id, { doc_id: c.doc_id, title: docs.get(c.doc_id).title, score: Number((c.score || 0).toFixed(4)) }); });
   return {

@@ -15,6 +15,7 @@ import { dbConfigured, getClient } from '../db.js';
 import { makeLlm, LlmError } from './llm.js';
 import { runAsk, AskError, formatHistory } from './pipeline.js';
 import { withTrace, setTraceUser } from '../trace.js';
+import { isMore, quickKind } from './quick.js';
 import { runCauses, cleanCauses, cleanIssue } from './causes.js';
 import { webEnabled, startOnline, finishOnline, plainProblem } from './web.js';
 import { logEvent } from '../accounts.js';
@@ -119,7 +120,8 @@ async function answerAsk(req, opts) {
   const taggedIds = (Array.isArray(body.taggedIds) ? body.taggedIds : []).filter((i) => typeof i === 'string' && i.length <= 100).slice(0, 5);
 
   const causes = cleanCauses(body.causes);
-  const wantWeb = body.web === true && !causes.length;
+  const wantWeb = body.web === true && !causes.length && !quickKind(question); // a question about the library itself needs no online research
+  const seenIds = isMore(question) && Array.isArray(body.seenIds) ? body.seenIds.filter((i) => typeof i === 'string' && i.length <= 100).slice(0, 40) : [];
   const webOnly = wantWeb && body.webOnly === true; // "Wrong company?": only the online part again, not the library answer
   const company = typeof body.company === 'string' ? body.company.slice(0, 120) : '';
   const lastCompany = typeof body.lastCompany === 'string' ? body.lastCompany.slice(0, 120) : ''; // researched earlier in this chat
@@ -146,7 +148,7 @@ async function answerAsk(req, opts) {
   if (online) online.catch(() => {}); // it never rejects; this only guarantees nothing is left unhandled if the answer below fails
 
   try {
-    const answering = () => (causes.length ? runCauses({ issue: cleanIssue(body.issue), causes }, { ...deps, now }) : runAsk({ question, history, taggedIds }, { ...deps, now }));
+    const answering = () => (causes.length ? runCauses({ issue: cleanIssue(body.issue), causes }, { ...deps, now }) : runAsk({ question, history, taggedIds, ...(seenIds.length ? { seenIds } : {}) }, { ...deps, now }));
     const result = webOnly ? { ...WEB_ONLY } : await withTimeout(answering(), TIMEOUT_MS);
     if (online) {
       const waited = now();

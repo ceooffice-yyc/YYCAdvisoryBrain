@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { makeLocalRetriever } from "../../server/ask/localRetrieval.js";
 import { runAsk } from "../../server/ask/pipeline.js";
 import { isSmallTalk } from "../../server/ask/router.js";
+import { isMore } from "../../server/ask/quick.js";
 import { askAI, describeAskError } from "../lib/ai.js";
 import { P } from "../theme.js";
 import { Icon } from "../ui/Icon.jsx";
@@ -186,6 +187,12 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
     };
   };
 
+  /* the materials already given since the last real question, so that "got more?" brings different ones */
+  const alreadyGiven = () => {
+    const from = msgs.findLastIndex((m) => m.role === "user" && !isMore(m.text));
+    return from < 0 ? [] : [...new Set(msgs.slice(from + 1).flatMap((m) => (m.citations || []).map((c) => c.doc_id)))].filter(Boolean).slice(0, 40);
+  };
+
   const send = async (forcedText) => {
     const question = (typeof forcedText === "string" ? forcedText : q).trim();
     if (!question || busy) return;
@@ -202,6 +209,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
       question,
       history: msgs.slice(-4).map((m) => ({ role: m.role, text: m.text || "" })),
       taggedIds: tags.map((tag) => tag.id),
+      ...(isMore(question) ? { seenIds: alreadyGiven() } : {}),
       ...(webActive ? { web: true } : {}), // only when the switch is on: otherwise nothing online is ever asked
       ...(company ? { lastCompany: company } : {}),
     };
@@ -217,7 +225,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
         setMsgs((m) => [...m, { role: "ai", refused: true, text: t.refused, closest: r.closest, retrieved: r.retrieved, logId: r.logId, web: r.web, ...run.made(r) }]);
         if (!r.gapLogged) await window.db.gapAdd(question); // on the hosted site the server has already put it on the Gap list
       } else {
-        setMsgs((m) => [...m, { role: "ai", text: r.text, citations: r.citations, evidence: r.evidence, retrieved: r.retrieved, unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, logId: r.logId, greeting: r.kind === "greeting", web: r.web, ...run.made(r) }]);
+        setMsgs((m) => [...m, { role: "ai", text: r.text, citations: r.citations, evidence: r.evidence, retrieved: r.retrieved, unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, logId: r.logId, greeting: r.kind === "greeting" || r.kind === "library", web: r.web, ...run.made(r) }]);
       }
     } catch (e) {
       setMsgs((m) => [...m, { role: "ai", refused: true, text: describeAskError(e, t) }]);
