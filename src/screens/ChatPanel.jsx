@@ -7,6 +7,8 @@ import { isSmallTalk, smallTalkReply } from "../../server/ask/router.js";
 import { isMore } from "../../server/ask/quick.js";
 import { findNames } from "../../server/ask/names.js";
 import { createReveal } from "../lib/reveal.js";
+import { DraftAnswer } from "./DraftAnswer.jsx";
+import { createDraftStore } from "../lib/draftStore.js";
 import { askAI, describeAskError } from "../lib/ai.js";
 import { P } from "../theme.js";
 import { Icon } from "../ui/Icon.jsx";
@@ -53,7 +55,8 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState({ step: null, found: null }); // what the server is doing right now
-  const [draft, setDraft] = useState(""); // the answer while it is being written, shown word by word
+  const [writing, setWriting] = useState(false); // words are on the screen: the thinking card steps aside
+  const [draftStore] = useState(createDraftStore); // the words themselves live outside this screen's state (see DraftAnswer)
   const revealRef = useRef(null);
   const [mention, setMention] = useState(null);   // {query} while "@…" is being typed
   const [mIdx, setMIdx] = useState(0);
@@ -182,22 +185,21 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
   const follow = () => {
     const started = Date.now();
     setProgress({ step: null, found: null });
-    setDraft("");
+    const show = (text) => { draftStore.set(text); setWriting(!!text); };
+    show("");
     revealRef.current?.stop();
-    const reveal = createReveal(setDraft, { instant: !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches });
+    const reveal = createReveal(show, { instant: !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches });
     revealRef.current = reveal;
     return {
       onDraft: reveal.push,
       shown: reveal.finish, // resolves when everything that arrived has been shown
-      end: () => { reveal.stop(); setDraft(""); },
+      end: () => { reveal.stop(); show(""); },
       onStep: (s) => setProgress((p) => ({ step: s.state === "start" ? s : p.step, found: s.id === "search" && s.state === "done" ? s.info : p.found })),
       made: (r) => (r.steps && r.steps.length ? { thinking: { steps: r.steps, ms: Date.now() - started } } : {}),
     };
   };
 
   useEffect(() => () => revealRef.current?.stop(), []);
-  // keeps the newest words in view, unless the reader has scrolled up
-  useEffect(() => { const box = scrollBoxRef.current; if (draft && box && box.scrollHeight - box.scrollTop - box.clientHeight < 140) box.scrollTop = box.scrollHeight; }, [draft]);
 
   /* the materials already given since the last real question, so that "got more?" brings different ones */
   const alreadyGiven = () => {
@@ -396,16 +398,8 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
               </div>
             ))
           )}
-          {busy && draft && (
-            <div className="yyc-msg-row">
-              <div className="yyc-avatar is-ai"><Icon name="brain" size={13} /></div>
-              <div style={{ maxWidth: "82%" }}>
-                <div className="yyc-bubble is-ai yyc-draft"><MarkdownLite text={draft} /></div>
-                <div className="yyc-draft-note" role="status">{t.draftNote}</div>
-              </div>
-            </div>
-          )}
-          {busy && (
+          {busy && <DraftAnswer store={draftStore} scroller={scrollBoxRef} note={progress.step?.id === "online" ? t.think.live.online : t.draftNote} />}
+          {busy && !writing && (
             <div className="yyc-msg-row">
               <div className="yyc-avatar is-ai"><Icon name="brain" size={13} /></div>
               <ThinkingLive t={t} step={progress.step} found={progress.found}
@@ -442,21 +436,25 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
           )}
           {((taggedDocs.length === 0 && carried.length > 0) || company) && (
             <div className="yyc-carried-row">
-              {taggedDocs.length === 0 && carried.length > 0 && <span className="yyc-carried-label">{t.askingAbout}</span>}
-              {taggedDocs.length === 0 && carried.map((tag) => (
-                <span key={tag.id} className="yyc-tag-chip">
-                  {tag.title}
-                  <button type="button" aria-label={`${t.askingStop} ${tag.title}`} title={`${t.askingStop} ${tag.title}`} onClick={() => dropCarried(tag.id)}>×</button>
+              {taggedDocs.length === 0 && carried.length > 0 && (
+                <span className="yyc-carried-group">
+                  <span className="yyc-carried-label">{t.askingAbout}</span>
+                  {carried.map((tag) => (
+                    <span key={tag.id} className="yyc-tag-chip">
+                      {tag.title}
+                      <button type="button" aria-label={`${t.askingStop} ${tag.title}`} title={`${t.askingStop} ${tag.title}`} onClick={() => dropCarried(tag.id)}>×</button>
+                    </span>
+                  ))}
                 </span>
-              ))}
+              )}
               {company && (
-                <>
+                <span className="yyc-carried-group">
                   <span className="yyc-carried-label">{t.askingOnline}</span>
                   <span className="yyc-tag-chip">
                     {company}
                     <button type="button" aria-label={`${t.askingStop} ${company}`} title={`${t.askingStop} ${company}`} onClick={dropCompany}>×</button>
                   </span>
-                </>
+                </span>
               )}
             </div>
           )}

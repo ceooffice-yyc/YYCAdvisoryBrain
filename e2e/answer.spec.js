@@ -31,6 +31,7 @@ for (const scheme of ['light', 'dark']) {
       await page.evaluate((add) => { window.say({ step: { id: 'write', state: 'start' } }); window.say({ draft: { at: 0, add } }); }, text.slice(0, 200));
       await expect(page.locator('.yyc-draft')).toContainText('The bakery added');
       await expect(page.getByText(/Still writing/)).toBeVisible();
+      await expect(page.locator('.yyc-typing')).toHaveCount(0); // the thinking card has stepped aside
       await page.waitForTimeout(600);
       expect((await new AxeBuilder({ page }).include('.yyc-chat-scroll').analyze()).violations).toEqual([]);
       await page.evaluate((done) => { window.say({ done: { status: 200, body: done } }); window.hangUp(); }, body);

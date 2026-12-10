@@ -1,6 +1,7 @@
 // A minimal, injection-safe renderer for AI answers: paragraphs, headings, bullet and numbered lists, **bold**, and (online research only) [W3] source tags.
 // It builds React elements only (never innerHTML), so model output can never inject markup. Moved here from ChatPanel.jsx so the online research box can use it too.
 
+import { memo } from "react";
 /* [W3] becomes a small numbered link to online source 3. A tag with no matching source, or a link that is not http(s), is dropped, never shown as a dead number. */
 function renderInline(s, keyBase, sources) {
   return String(s).split(/(\*\*[^*]+\*\*|\s?\[W\d+\])/g).map((p, i) => {
@@ -15,7 +16,8 @@ function renderInline(s, keyBase, sources) {
   });
 }
 
-export function MarkdownLite({ text, sources }) {
+// memo: an answer that has not changed is not worked out again when something else on the screen does
+export const MarkdownLite = memo(function MarkdownLite({ text, sources }) {
   const blocks = [];
   let list = null;
   const flush = () => { if (list) { blocks.push(list); list = null; } };
@@ -47,4 +49,4 @@ export function MarkdownLite({ text, sources }) {
       })}
     </div>
   );
-}
+});

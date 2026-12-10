@@ -269,6 +269,8 @@ export function GlobalStyles() {
       .yyc-chat-scroll { flex: 1; overflow-y: auto; padding: 22px; display: flex; flex-direction: column; gap: 18px; scroll-behavior: smooth; }
       .yyc-msg-row { display: flex; gap: 10px; align-items: flex-start; }
       .yyc-msg-row.is-user { justify-content: flex-end; }
+      /* a long chat stays smooth: the browser does not lay out or paint the messages that are off the screen (the newest one is always drawn) */
+      .yyc-msg-row:not(:last-child) { content-visibility: auto; contain-intrinsic-size: auto 260px; }
       .yyc-avatar { width: 28px; height: 28px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 800; flex-shrink: 0; }
       .yyc-avatar.is-ai { background: ${P.maroon}; color: #fff; }
       .yyc-avatar.is-ai.is-refused { background: ${P.wash}; color: ${P.faint}; }
@@ -315,9 +317,12 @@ export function GlobalStyles() {
       .yyc-tag-row { position: absolute; bottom: calc(100% + 4px); right: 0; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
       .yyc-tag-chip { display: inline-flex; align-items: center; gap: 5px; background: ${P.goldSoft}; color: ${P.maroonText}; border: 1px solid rgba(184,134,11,0.45); border-radius: 999px; padding: 3px 10px; font-size: 11.5px; font-weight: 700; }
       .yyc-tag-chip button { background: none; border: none; color: ${P.maroonText}; font-size: 13px; line-height: 1; cursor: pointer; padding: 0; }
-      .yyc-carried-row { flex: 1 1 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 11.5px; color: ${P.faint}; }
-      .yyc-carried-row .yyc-tag-chip button { min-width: 24px; min-height: 24px; }
-      @media (max-width: 899px) { .yyc-carried-row .yyc-tag-chip button { min-width: 44px; min-height: 44px; margin-right: -10px; } }
+      .yyc-carried-row { flex: 1 1 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: 11.5px; color: ${P.faint}; }
+      .yyc-carried-group { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; }
+      .yyc-carried-row .yyc-tag-chip { min-height: 32px; padding: 3px 4px 3px 12px; }
+      .yyc-carried-row .yyc-tag-chip button { position: relative; width: 24px; height: 24px; flex: none; border-radius: 999px; font-size: 15px; }
+      /* on touch screens the area that can be tapped is 44px, without making the tag itself any taller */
+      @media (max-width: 899px) { .yyc-carried-row .yyc-tag-chip button::after { content: ""; position: absolute; inset: -10px; } }
       .yyc-cites-label { font-size: 11px; color: ${P.faint}; font-weight: 600; }
       .yyc-cite-btn { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; padding: 5px 11px; border: 1px solid rgba(184,134,11,0.4); background: ${P.goldSoft}; color: ${P.maroonText}; cursor: pointer; border-radius: 999px; font-weight: 650; font-family: inherit; transition: all .15s; }
       .yyc-cite-btn:hover { background: ${P.wash}; border-color: ${P.goldText}; transform: translateY(-1px); }
