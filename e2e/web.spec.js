@@ -236,6 +236,7 @@ for (const [w, h] of [[375, 667], [1280, 800]]) {
     await expect(page.locator('.yyc-web')).toBeVisible({ timeout: 15_000 });
     await page.getByRole('button', { name: 'Wrong company?' }).click(); // the form is open too
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
+    await page.emulateMedia({ reducedMotion: 'reduce' }); // colours change at once: axe must not read them half way through a fade
     for (const theme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: theme });
       const scan = await new AxeBuilder({ page }).include('.yyc-chat-wrap').analyze();
@@ -316,6 +317,7 @@ for (const [w, h] of [[375, 667], [1280, 800]]) {
     await expect(panel.locator('.yyc-why-row')).toHaveCount(1);
     expect(await page.locator('.yyc-src-panel').evaluate((e) => e.getBoundingClientRect().top)).toBeLessThan(await page.locator('.yyc-ai-note').evaluate((e) => e.getBoundingClientRect().top));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
+    await page.emulateMedia({ reducedMotion: 'reduce' }); // colours change at once: axe must not read them half way through a fade
     for (const theme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: theme });
       const scan = await new AxeBuilder({ page }).include('.yyc-chat-wrap').analyze();

@@ -475,7 +475,7 @@ export function GlobalStyles() {
       .yyc-src-list a { color: ${P.crimsonText}; text-decoration: underline; }
       .yyc-web-queries { margin-top: 8px; font-size: 11.5px; color: ${P.sub}; overflow-wrap: anywhere; }
       @media (max-width: 899px) { .yyc-tb-btn { width: 44px; height: 44px; } .yyc-src-btn { min-height: 44px; } .yyc-msg-actions .yyc-chip-btn { min-width: 44px; justify-content: center; } }
-      @media (max-width: 640px) { .yyc-msg-actions .yyc-copy-label { display: none; } .yyc-msg-actions .yyc-chip-btn { padding: 6px 12px; } .yyc-src-counts { display: none; } .yyc-src-total { display: inline; } }
+      @media (max-width: 640px) { .yyc-msg-actions .yyc-copy-label { display: none; } .yyc-msg-actions .yyc-chip-btn { padding: 6px 12px; } .yyc-src-counts { display: none; } .yyc-src-total { display: inline; } .yyc-msg-actions { gap: 4px; } .yyc-msg-actions .yyc-src-btn { gap: 4px; padding: 6px 8px; } }
       .yyc-chip-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 13px; border-radius: 999px; border: 1px solid ${P.lineDark}; background: ${P.card}; color: ${P.sub}; font-family: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; }
       .yyc-chip-btn:hover { background: ${P.wash}; border-color: ${P.ink}; color: ${P.ink}; }
       .yyc-chip-btn.is-done { color: ${P.greenText}; border-color: ${P.green}; }

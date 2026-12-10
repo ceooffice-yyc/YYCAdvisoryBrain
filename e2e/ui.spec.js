@@ -816,6 +816,7 @@ for (const [w, h] of [[375, 667], [1280, 800]]) {
       await expect(rows.first().locator('td').nth(3)).toContainText('Smart fees');
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
+    await page.emulateMedia({ reducedMotion: 'reduce' }); // colours change at once: axe must not read them half way through a fade
     for (const theme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: theme });
       const scan = await new AxeBuilder({ page }).include('.yyc-audit-card').analyze();
@@ -870,6 +871,7 @@ for (const [w, h] of [[375, 667], [1280, 800]]) {
     await dialog.getByPlaceholder('e.g. Amira Tan').fill('  New Person ');
     await dialog.getByLabel('Admin').check();
     await expect(dialog.getByText('As an admin they can add, edit and delete')).toBeVisible();
+    await page.emulateMedia({ reducedMotion: 'reduce' }); // colours change at once: axe must not read them half way through a fade
     for (const theme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: theme });
       const scan = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
