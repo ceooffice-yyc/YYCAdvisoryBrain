@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { makeLocalRetriever } from "../../server/ask/localRetrieval.js";
 import { runAsk } from "../../server/ask/pipeline.js";
-import { isSmallTalk } from "../../server/ask/router.js";
+import { isSmallTalk, smallTalkReply } from "../../server/ask/router.js";
 import { isMore } from "../../server/ask/quick.js";
+import { findNames } from "../../server/ask/names.js";
 import { askAI, describeAskError } from "../lib/ai.js";
 import { P } from "../theme.js";
 import { Icon } from "../ui/Icon.jsx";
@@ -35,10 +36,7 @@ const carriedTags = (msgs, index) => {
   return ((last && last.tags) || []).filter((tag) => index.some((d) => d.id === tag.id)); // a deleted document is let go
 };
 /* A follow-up that names a different material ("and YETI?") is no longer about the carried one. */
-const namesAnother = (question, index, tags) => index.some((d) => {
-  const name = String(d.title || "").split(/\(|:| [-–—] /)[0].trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return name.length > 2 && !tags.some((tag) => tag.id === d.id) && new RegExp(`(^|[^a-z0-9])${name}($|[^a-z0-9])`, "i").test(question);
-});
+const namesAnother = (question, index, tags, levers) => findNames(question, index, levers).some((d) => !tags.some((tag) => tag.id === d.id));
 /* The company last researched online in this chat, until the person removes it. */
 const carriedCompany = (msgs) => {
   for (let i = msgs.length - 1; i >= 0; i--) {
@@ -198,11 +196,11 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
     if (!question || busy) return;
     setQ("");
     if (isSmallTalk(question)) {
-      setMsgs((m) => [...m, { role: "user", text: question }, { role: "ai", text: t.greetReply, greeting: true }]);
+      setMsgs((m) => [...m, { role: "user", text: question }, { role: "ai", text: smallTalkReply(question, lang), greeting: true }]);
       return; // no search, no AI call, no log entry
     }
     const typed = taggedDocs.filter((td) => question.includes(td.title));
-    const tags = typed.length ? typed : namesAnother(question, index, carried) ? [] : carried;
+    const tags = typed.length ? typed : namesAnother(question, index, carried, levers) ? [] : carried;
     setMsgs((m) => [...m, { role: "user", text: question, tags }]);
     setBusy(true);
     const payload = {
@@ -221,6 +219,8 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
         try { r = await window.db.ask(payload, run.onStep); } catch (e) { if (e.kind !== "unavailable") throw e; } // this server has no /api/ask yet: do it here instead
       }
       if (!r) r = await askInBrowser(payload, run.onStep);
+      // materials recognised by name are kept like @ tags: shown above the input, carried to the follow-up, removable
+      if (!tags.length && r.named?.length) setMsgs((m) => { const at = m.findLastIndex((x) => x.role === "user"); return m.map((x, k) => (k === at ? { ...x, tags: r.named } : x)); });
       if (!r.answerable) {
         setMsgs((m) => [...m, { role: "ai", refused: true, text: t.refused, closest: r.closest, retrieved: r.retrieved, logId: r.logId, web: r.web, ...run.made(r) }]);
         if (!r.gapLogged) await window.db.gapAdd(question); // on the hosted site the server has already put it on the Gap list

@@ -4,7 +4,7 @@
 // The patterns must match the WHOLE question, so that a business question ("which pricing lever has the highest impact?") is never taken.
 
 const tidy = (q) => String(q || '').toLowerCase().replace(/[?？!！.。,，~]+/g, ' ').replace(/\s+/g, ' ').trim()
-  .replace(/^(?:(?:please|pls|hey|hi|so|and|ok|okay) )+/, '').replace(/^(?:can|could) you (?:please )?(?:tell|show|give) me /, '').replace(/ (?:please|pls)$/, '');
+  .replace(/^(?:(?:please|pls|hey|hello|hi|so|and|ok|okay) )+/, '').replace(/^(?:can|could) you (?:please )?(?:tell|show|give) me /, '').replace(/ (?:please|pls)$/, '');
 
 const MORE = /^(?:(?:got|have|any|is there|are there|show|give)(?: you)?(?: me)?(?: got)?(?: any| some)? )?(?:more|others?|another one|anything else)(?: (?:examples?|ideas?|strateg(?:y|ies)|cases?|ones?))?$|^what else(?: (?:got|is there|do you have))?$|^(?:还有吗|还有没有|还有呢|有没有更多|更多)$/;
 export const isMore = (question) => MORE.test(tidy(question));
@@ -12,7 +12,7 @@ export const isMore = (question) => MORE.test(tidy(question));
 const THING = '(?:doc|docs|document|documents|material|materials|file|files|case stud(?:y|ies)|records?|strateg(?:y|ies)|levers?)';
 const HAVE = '(?: (?:do (?:we|you) have|are there|are in (?:the |our )?(?:library|system|knowledge base)|in (?:the |our )?(?:library|system|knowledge base)|we have|so far|now|currently))*';
 const RULES = [
-  ['about', /^(?:who|what) are you$|^what can you (?:do|help(?: me)?(?: with)?)$|^how (?:can|do) (?:you help(?: me)?|i use (?:you|this))$|^help(?: me)?$|^你是谁$|^你(?:能|可以)(?:做什么|帮我什么)$/],
+  ['about', /^(?:who|what) (?:are|r) (?:you|u)$|^what can you (?:do|help(?: me)?(?: with)?)$|^how (?:can|do) (?:you help(?: me)?|i use (?:you|this))$|^help(?: me)?$|^你是谁$|^你(?:能|可以)(?:做什么|帮我什么)$/],
   ['latest', new RegExp(`^(?:what(?:'s| is| are| was)? )?(?:the )?(?:latest|newest|most recent(?:ly)?)(?: (?:updated|added|uploaded))? ${THING}$|^what (?:was|has been) (?:added|uploaded) (?:recently|lately|last)$|^(?:最新|最近)(?:上传|添加|更新)?的?(?:文件|资料|案例)(?:是什么|有哪些)?$`)],
   ['levers', new RegExp(`^(?:which|what) lever (?:has|have|got) (?:the )?(?:highest|most|biggest|largest|least|fewest|lowest)(?: (?:number|amount) of)?(?: (?:records?|strateg(?:y|ies)|cases?|examples?))?$|^how many (?:records?|strateg(?:y|ies)) (?:per|in each|for each|by|under each) lever$|^哪个杠杆(?:的)?(?:记录|策略)?最(?:多|少)$`)],
   ['count', new RegExp(`^how many ${THING}${HAVE}$|^(?:有)?多少(?:份|个|条)?(?:资料|文件|案例|策略)$|^(?:资料库|系统)(?:里|中)?有多少(?:份|个|条)?(?:资料|文件|案例|策略)$`)],

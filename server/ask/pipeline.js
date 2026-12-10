@@ -18,11 +18,12 @@
 //   onStep?:  ({ id, state: 'start' | 'done', ms?, info? })   progress for the chat screen (server/ask/steps.js)
 // }
 
-import { isSmallTalk, GREETING_REPLY, analyzeQuestion, searchHints } from './router.js';
+import { isSmallTalk, smallTalkReply, analyzeQuestion, searchHints } from './router.js';
 import { rankRecords, buildContext } from './context.js';
 import { buildAnswerPrompt } from './prompt.js';
 import { finalizeAnswer } from './postprocess.js';
 import { stepLog } from './steps.js';
+import { findNames } from './names.js';
 import { isMore, quickAnswer, NOTHING_MORE, MORE_OF_WHAT } from './quick.js';
 
 export class AskError extends Error {
@@ -49,11 +50,10 @@ export async function runAsk(input, deps) {
   const t0 = now();
   const question = String((input && input.question) || '').trim().slice(0, MAX_QUESTION);
   if (!question) throw new AskError('bad_request', 'Empty question');
-  if (isSmallTalk(question)) return { ...empty, kind: 'greeting', answerable: true, text: GREETING_REPLY, notes: {}, trace: {} };
+  if (isSmallTalk(question)) return { ...empty, kind: 'greeting', answerable: true, text: smallTalkReply(question), notes: {}, trace: {} };
 
   let history = formatHistory(input.history);
   const steps = stepLog(deps.onStep, now);
-  steps.start('understand');
   let records;
   let index;
   try {
@@ -62,8 +62,7 @@ export async function runAsk(input, deps) {
     throw new AskError('retrieval_failed', `Search failed: ${e.message}`);
   }
   // documents the person is asking about: tagged with @ in this message, or carried over from an earlier one by the chat screen
-  const taggedIds = Array.isArray(input.taggedIds) ? input.taggedIds.slice(0, 5) : [];
-  const about = taggedIds.map((id) => (index.find((d) => d.id === id) || {}).title).filter(Boolean);
+  let taggedIds = Array.isArray(input.taggedIds) ? input.taggedIds.slice(0, 5) : [];
 
   const quick = taggedIds.length ? null : quickAnswer(question, { records, index });
   if (quick) return fromLibrary(quick, question, now() - t0);
@@ -80,11 +79,16 @@ export async function runAsk(input, deps) {
     seen = new Set(Array.isArray(input.seenIds) ? input.seenIds : []);
     records = records.filter((r) => !seen.has(r.doc_id));
   }
+  // nothing tagged: the materials the question names are worked out from the library's titles
+  const named = taggedIds.length || more ? [] : findNames(asked, index, records);
+  if (named.length) taggedIds = named.map((d) => d.id);
+  const about = taggedIds.map((id) => (index.find((d) => d.id === id) || {}).title).filter(Boolean);
+  steps.start('understand'); // only now: the answers above need no thinking, so the screen is not told of any
   const analysis = await analyzeQuestion(asked, history, deps.llm, { about, levers: [...new Set(records.map((r) => r.lever))].filter((l) => l !== 'others') }); // "others" is the catch-all, never a lever the person named
   const t1 = now();
   // the search must not depend on the AI remembering the name: add it if neither the question nor the rewrite has it
-  const named = `${asked} ${analysis.standalone}`.toLowerCase();
-  if (about.length && !about.some((title) => named.includes(title.toLowerCase()))) analysis.standalone = `${analysis.standalone} (about ${about.join(', ')})`;
+  const wording = `${asked} ${analysis.standalone}`.toLowerCase();
+  if (about.length && !about.some((title) => wording.includes(title.toLowerCase()))) analysis.standalone = `${analysis.standalone} (about ${about.join(', ')})`;
   if (more) analysis.intent = 'list';
   const hints = searchHints(analysis, asked);
   const keywordText = hints.join(' ');
@@ -113,6 +117,7 @@ export async function runAsk(input, deps) {
   steps.end('search', { library: index.length, passages: chunks.length, records: ranked.length, mode: retrieval.mode, materialCount: found.length, materials: found.slice(0, 6) });
 
   const base = {
+    ...(named.length ? { named } : {}), // so the screen can show who this was taken to be about, and let it be removed
     notes: { intent: analysis.intent, count: analysis.count, lever: analysis.lever || null, keywords: analysis.keywords, standalone: analysis.standalone, analysis: analysis.source, mode: retrieval.mode, chunks: chunks.length, records: ranked.length },
   };
   if (more && !chunks.length && !ranked.length) return fromLibrary(NOTHING_MORE, question, now() - t0);

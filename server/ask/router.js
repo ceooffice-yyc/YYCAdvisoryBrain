@@ -5,13 +5,49 @@
 // "what about 60/40?" resolved from the chat), and search keywords / synonyms. If that call fails or times out, simple rules take over,
 // so a failure here only makes the search a little less clever; it never blocks an answer.
 
-export const GREETING_REPLY = 'Hi! How can I help you?';
-
-const SMALL_TALK = /^(hi+|hello+|hey+|yo|good (morning|afternoon|evening)|thanks?( you)?|thank u|tq|bye|goodbye|ok(ay)?|哈啰|你好|您好|早上好|下午好|晚上好|谢谢|多谢|再见|拜拜)[!.?~\s]*$/;
+/* Greetings, thanks and goodbyes, alone or together ("ok thanks", "bye bye", "hi there"). The WHOLE message must be made of them, so a
+   question that merely starts with "hi" is still answered. */
+const PHRASE = '(?:(?:hi+|hello+|hey+|yo|good (?:morning|afternoon|evening|night|day)|morning)(?: (?:there|team|all|everyone))?'
+  + '|thanks?(?: you| u)?(?: (?:so much|very much|a lot))?|many thanks|tq|ty|bye(?: ?bye)?|goodbye|see (?:you|u|ya)(?: later)?|ok(?:ay)?|noted|got it|great|nice|cool'
+  + '|哈啰|你好|您好|早上好|下午好|晚上好|晚安|谢谢你?|多谢|感谢|再见|拜拜|好的|收到)';
+const SMALL_TALK = new RegExp(`^${PHRASE}(?:[\\s,，、!！.。~]*${PHRASE})*[\\s!！.。?？~]*$`);
 export function isSmallTalk(question) {
   const s = String(question || '').trim().toLowerCase();
-  return s.length <= 25 && SMALL_TALK.test(s); // real questions are longer
+  return s.length <= 40 && SMALL_TALK.test(s); // real questions are longer
 }
+
+/* Each kind of small talk has its own reply. When a message mixes them ("ok thanks bye"), the first kind in this list wins. */
+const KINDS = [
+  ['bye', /\bbye|goodbye|good night|\bsee (?:you|u|ya)\b|再见|拜拜|晚安/],
+  ['thanks', /thank|\btq\b|\bty\b|谢|感谢/],
+  ['morning', /\bmorning\b|早上好/],
+  ['afternoon', /good afternoon|下午好/],
+  ['evening', /good evening|晚上好/],
+  ['hello', /\b(?:hi+|hello+|hey+|yo)\b|good day|哈啰|你好|您好/],
+];
+const REPLIES = {
+  en: {
+    hello: 'Hi! How can I help you?',
+    morning: 'Good morning! How can I help you today?',
+    afternoon: 'Good afternoon! How can I help you today?',
+    evening: 'Good evening! How can I help you?',
+    thanks: "You're welcome! Is there anything else I can help with?",
+    bye: 'Goodbye! Come back any time you need ideas for a client.',
+    ok: "Alright. Tell me when you're ready for the next question.",
+  },
+  zh: {
+    hello: '你好！有什么可以帮你？',
+    morning: '早上好！今天有什么可以帮你？',
+    afternoon: '下午好！今天有什么可以帮你？',
+    evening: '晚上好！有什么可以帮你？',
+    thanks: '不客气！还有其他需要帮忙的吗？',
+    bye: '再见！需要客户方案时随时回来。',
+    ok: '好的。有下一个问题随时告诉我。',
+  },
+};
+export const smallTalkKind = (question) => (KINDS.find(([, re]) => re.test(String(question || '').toLowerCase())) || ['ok'])[0];
+/* Chinese is answered in Chinese; otherwise in the language the screen is set to */
+export const smallTalkReply = (question, lang = 'en') => REPLIES[lang === 'zh' || /[\u4e00-\u9fff]/.test(question) ? 'zh' : 'en'][smallTalkKind(question)];
 
 const COUNT_A = /\b(?:top|first|show|give|provide|list)(?:\s+me)?\s+(\d{1,2})\b/i;
 const COUNT_B = /\b(\d{1,2})\s+(?:\w+\s+)?(?:examples?|strateg(?:y|ies)|levers?|ideas?|tactics?)\b/i;

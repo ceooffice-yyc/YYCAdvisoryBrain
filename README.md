@@ -71,7 +71,7 @@ Open **http://localhost:5173**.
 | `npm run build` | Production build into `dist/`. |
 | `npm run lint` | ESLint. |
 | `npm test` | Automated tests (see *Tests and evaluation*). |
-| `npm run eval -- --library backup.json` | Measures Ask the Brain on the golden questions (see *Tests and evaluation*). |
+| `npm run eval -- --from-db` | Measures Ask the Brain on the golden questions (see *Tests and evaluation*). |
 | `npm run reindex` | Builds / rebuilds the Ask the Brain search index (see *Search index for Ask the Brain*). |
 
 ### Environment variables (`.env`, never committed)
@@ -240,7 +240,7 @@ Without the shared database (local mode) the very same pipeline runs inside the 
 | Command | What it does |
 |---|---|
 | `npm test` | About 40 automated tests with fakes (no network, no real data): the pipeline, router, references, number checks, rate limits, the HTTP handler, and the server wired to a fake database. |
-| `npm run eval -- --library backup.json` | Offline: runs the questions in `eval/golden.json` through the search and reports how often the right documents rank on top, and how well "N volume strategies" style requests stay on the right lever. Fails (exit 1) below the thresholds in that file. |
+| `npm run eval -- --from-db` | Reads your library from Supabase (read only, no AI cost). `--library backup.json` does the same from a backup file with no network. It: runs the questions in `eval/golden.json` through the search and reports how often the right documents rank on top, and how well "N volume strategies" style requests stay on the right lever. Fails (exit 1) below the thresholds in that file. |
 | `npm run eval -- --library backup.json --live` | Also runs the whole pipeline with the AI (uses your Groq keys, a few minutes) and checks each answer is given or refused correctly, cites the right documents, has no unmatched figures and no leaked tags. Writes `eval/reports/`. |
 | `... --live --hosted` | Same, but searches through your real Supabase index (keyword + meaning), exactly as the website does, so you can measure what the embeddings add. Needs `SUPABASE_*` (and `GEMINI_API_KEY`) in `.env`; reads your real library. |
 

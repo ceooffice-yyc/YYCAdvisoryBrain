@@ -110,3 +110,17 @@ for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 667 }]) 
     await expect(page.getByText('Find library solutions for: Customers pay late; Lost a big contract')).toBeVisible();
   });
 }
+
+for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 667 }]) {
+  test(`TAG-03 a material recognised by name is shown, carried to the follow-up and removable (${size.width}px)`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const bodies = await openAsk(page, { ...reply, named: [{ id: 'd1', title: 'Acme Bakery' }] }); // what the server answers when the question names it
+    const label = page.locator('.yyc-carried-row');
+    expect((await send(page, bodies, 'what did acme bakery do?')).taggedIds).toEqual([]);
+    await expect(label).toContainText('Asking about:');
+    await expect(label).toContainText('Acme Bakery');
+    expect((await send(page, bodies, 'and the price?')).taggedIds).toEqual(['d1']);
+    await page.getByRole('button', { name: /Stop asking about Acme Bakery/ }).click();
+    await expect(label).toHaveCount(0);
+  });
+}

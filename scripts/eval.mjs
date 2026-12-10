@@ -1,7 +1,8 @@
 /* global process */
 // Measures how well Ask the Brain does on the golden questions in eval/golden.json. Run it after every change to search or prompts.
 //
-//   npm run eval -- --library path/to/backup.json            offline, no network: does SEARCH put the right documents on top?
+//   npm run eval -- --from-db                                 reads your real library (read only, no AI): does SEARCH put the right documents on top?
+//   npm run eval -- --library path/to/backup.json            the same from a backup file, with no network at all
 //   npm run eval -- --library backup.json --live             also runs the whole pipeline with the AI (uses your Groq keys from .env)
 //   npm run eval -- --library backup.json --live --hosted   live, but search through your real Supabase index (keyword + meaning) as the website does
 //   options:  --only own-1,list-1     run just these ids        --report out.json   where to write the live report
@@ -16,23 +17,33 @@ import { fileURLToPath } from 'node:url';
 import { makeLocalRetriever } from '../server/ask/localRetrieval.js';
 import { heuristicAnalysis, searchHints } from '../server/ask/router.js';
 import { rankRecords } from '../server/ask/context.js';
+import { findNames } from '../server/ask/names.js';
 import { runAsk } from '../server/ask/pipeline.js';
 
 const args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
 const live = args.includes('--live');
 const libraryPath = opt('--library');
-if (!libraryPath) { console.error('Usage: npm run eval -- --library path/to/backup.json [--live] [--only id,id]'); process.exit(2); }
+const fromDb = args.includes('--from-db');
+if (!libraryPath && !fromDb) { console.error('Usage: npm run eval -- (--from-db | --library path/to/backup.json) [--live] [--hosted] [--only id,id]'); process.exit(2); }
 
-if (!fs.existsSync(libraryPath)) {
+if (!fromDb && !fs.existsSync(libraryPath)) {
   console.error(`Cannot find the library file: ${path.resolve(libraryPath)}\nUse the full path of the backup you exported from the app (Export backup), in quotes, e.g.\n  npm run eval -- --library "C:\\Users\\you\\Downloads\\yyc-brain-backup.json"`);
   process.exit(2);
 }
 const golden = JSON.parse(fs.readFileSync(new URL('../eval/golden.json', import.meta.url), 'utf8'));
-const lib = JSON.parse(fs.readFileSync(libraryPath, 'utf8'));
+let lib;
+if (fromDb) {
+  const { getClient, getLibrarySnapshot, loadDocsForSearch } = await import('../server/db.js');
+  const sb = getClient(process.env);
+  const [snapshot, full] = await Promise.all([getLibrarySnapshot(sb), loadDocsForSearch(sb)]);
+  const added = new Map(snapshot.index.map((d) => [d.id, d.created]));
+  lib = { docs: full.map((d) => ({ ...d, created: added.get(d.id) })), levers: snapshot.records };
+} else lib = JSON.parse(fs.readFileSync(libraryPath, 'utf8'));
 const docs = lib.docs || [];
 const records = lib.levers || lib.records || [];
-const index = docs.map((d) => ({ id: d.id, title: d.title, doc_type: d.doc_type, industry: d.industry }));
+const index = docs.map((d) => ({ id: d.id, title: d.title, doc_type: d.doc_type, industry: d.industry, created: d.created }));
+const idOf = (title) => (index.find((d) => d.title === title) || {}).id;
 const titleOf = (id) => (index.find((d) => d.id === id) || {}).title;
 const only = opt('--only') ? new Set(opt('--only').split(',')) : null;
 const questions = golden.questions.filter((q) => !only || only.has(q.id));
@@ -46,15 +57,32 @@ const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
 async function searchRun(q) {
   const a = heuristicAnalysis(q.q);
   const hints = searchHints(a, q.q);
-  const r = await retriever.retrieve({ question: q.q, keywords: hints });
+  const tagged = (q.tags || []).map(idOf).filter(Boolean);
+  const r = await retriever.retrieve({ question: q.q, keywords: hints, taggedIds: tagged.length ? tagged : findNames(q.q, index, records).map((d) => d.id) }); // names are recognised as the app does
   const rankedDocs = [];
   [...r.chunks].sort((x, y) => y.score - x.score).forEach((c) => { const t = titleOf(c.doc_id); if (t && !rankedDocs.includes(t)) rankedDocs.push(t); });
   return { rankedDocs, chunks: [...r.chunks].sort((x, y) => y.score - x.score), a, hints };
 }
 
+/* a question that expects a material the library no longer has is out of date, not a failure of the search */
+const stale = questions.flatMap((q) => { const gone = [...(q.docs || []), ...(q.tags || []), ...(q.seen || [])].filter((t) => !idOf(t)); return gone.length ? [`${q.id}: ${gone.join(', ')}`] : []; });
+if (stale.length) console.log(`\nNOTE: these expect materials that are not in this library (update eval/golden.json):\n  ${stale.join('\n  ')}`);
+
+/* greetings and library questions: checked every time, because they cost nothing */
+const noAi = { llm: { json: async () => { throw new Error('an AI call was made'); } }, retrieve: async () => { throw new Error('a search was made'); }, records: async () => records, docIndex: async () => index };
+async function freeRun(q) {
+  try {
+    const out = await runAsk({ question: q.q }, noAi);
+    const pass = out.kind === q.kind && (!q.has || out.text.includes(q.has));
+    return { pass, detail: pass ? `free (${out.kind})` : `got ${out.kind}: ${out.text.slice(0, 60)}` };
+  } catch (e) { return { pass: false, detail: e.message }; }
+}
+
 const results = [];
 for (const q of questions) {
   const row = { id: q.id, type: q.type, q: q.q, known: q.known };
+  if (q.type === 'free') { Object.assign(row, await freeRun(q)); results.push(row); continue; }
+  if (q.history || q.liveOnly) { row.detail = '(judged only with --live)'; results.push(row); continue; }
   const s = await searchRun(q);
   if (q.type === 'refuse') {
     row.detail = `top: ${s.rankedDocs[0] || '(nothing)'} (judged only with --live)`;
@@ -94,7 +122,7 @@ const summary = {
   leverPrecision: mean(results.filter((r) => r.leverPrecision !== undefined).map((r) => r.leverPrecision)),
 };
 console.log(`\ndoc hit@3 ${pct(summary.docHitAt3)}   doc hit@6 ${pct(summary.docHitAt6)} (needs ${pct(golden.thresholds.docHitAt6)})   MRR ${summary.mrr.toFixed(2)} (needs ${golden.thresholds.mrr})   lever precision ${summary.leverPrecision === null ? 'n/a' : pct(summary.leverPrecision)} (needs ${pct(golden.thresholds.leverPrecision)})`);
-let failed = summary.docHitAt6 < golden.thresholds.docHitAt6 || summary.mrr < golden.thresholds.mrr || (summary.leverPrecision !== null && summary.leverPrecision < golden.thresholds.leverPrecision);
+let failed = results.some((r) => r.type === 'free' && !r.pass) || summary.docHitAt6 < golden.thresholds.docHitAt6 || summary.mrr < golden.thresholds.mrr || (summary.leverPrecision !== null && summary.leverPrecision < golden.thresholds.leverPrecision);
 
 /* ── live: the whole pipeline with the AI ── */
 if (live) {
@@ -111,18 +139,22 @@ if (live) {
   } else console.log('\nSearch: in-memory keyword search over the backup file (add --hosted to use the website\'s keyword + meaning search).');
   console.log(`\nLive run: ${questions.length} questions, about ${questions.length * 2} AI calls (roughly ${Math.round(questions.length * 4.5)}k tokens). This takes a few minutes.\n`);
   const live1 = [];
-  for (const q of questions) {
+  for (const q of questions.filter((x) => x.type !== 'free')) {
     const t0 = Date.now();
     const checks = [];
     let out = null;
     try {
-      out = await runAsk({ question: q.q, history: [] }, deps);
+      out = await runAsk({ question: q.q, history: (q.history || []).map((text) => ({ role: 'user', text })), taggedIds: (q.tags || []).map(idOf).filter(Boolean), seenIds: (q.seen || []).map(idOf).filter(Boolean) }, deps);
     } catch (e) {
       checks.push(`error: ${e.message}`);
     }
     if (out) {
       const shouldAnswer = q.type !== 'refuse';
       if (out.answerable !== shouldAnswer) checks.push(shouldAnswer ? 'refused but the library covers it' : 'answered something the library does not cover');
+      if (q.type === 'more') {
+        const again = out.citations.filter((c) => (q.seen || []).includes(c.doc_title)).map((c) => c.doc_title);
+        if (again.length) checks.push(`repeated: ${[...new Set(again)].join(', ')}`);
+      }
       if (shouldAnswer && out.answerable) {
         const cited = new Set(out.citations.map((c) => c.doc_title));
         const need = q.minDocs || 1;

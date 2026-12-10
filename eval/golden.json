@@ -1,5 +1,5 @@
 {
-  "_about": "Golden questions for Ask the Brain. Run: npm run eval -- --library <backup.json>   (add --live to also call the AI). Add a question here every time a real question goes wrong. 'docs' are document titles exactly as in the library. type: answer = must be answered from the library; partial = related material exists but not an exact rule (answer, with the gap stated); list = wants N lever records; refuse = NOT in the library, must be refused.",
+  "_about": "Golden questions for Ask the Brain. Run: npm run eval -- --library <backup.json>   (add --live to also call the AI). Add a question here every time a real question goes wrong. 'docs' are document titles exactly as in the library. type: answer = must be answered from the library; partial = related material exists but not an exact rule (answer, with the gap stated); list = wants N lever records; refuse = NOT in the library, must be refused; free = must be answered without any AI call (kind greeting or library); more = \"got more?\" must bring materials other than 'seen'. 'history' = the questions asked before; 'tags' = materials tagged with @.",
   "thresholds": { "docHitAt6": 0.85, "mrr": 0.55, "leverPrecision": 0.7 },
   "questions": [
     { "id": "own-1", "type": "partial", "q": "Is it mandatory to avoid 50/50 ownership?", "docs": ["YETI"], "sections": ["Shareholder Strategy"], "note": "the library says what YETI did and why (a lawyer advised against it), not a rule" },
@@ -18,7 +18,7 @@
     { "id": "cost-1", "type": "answer", "q": "How can an idle factory cover its fixed costs?", "docs": ["MadeGood"] },
     { "id": "talent-1", "type": "answer", "q": "When should a founder hand the CEO role to someone else?", "docs": ["Catalina Crunch", "Justin's Nut Butter", "Build A Bear"], "minDocs": 2 },
     { "id": "talent-2", "type": "answer", "q": "How does Sweetwater train its sales staff?", "docs": ["Sweetwater"] },
-    { "id": "ma-1", "type": "answer", "q": "M&A acquisition criteria", "docs": ["Catcha Digital (M&A)"] },
+    { "id": "ma-1", "type": "answer", "q": "M&A acquisition criteria", "docs": ["Lifco (M&A)"] },
     { "id": "co-1", "type": "answer", "q": "How did Catalina Crunch deal with rising ingredient costs?", "docs": ["Catalina Crunch"] },
     { "id": "co-2", "type": "answer", "q": "What did Bobbie do during the 2022 formula shortage?", "docs": ["Bobbie"] },
     { "id": "co-3", "type": "answer", "q": "How did Gymshark use influencers?", "docs": ["Gymshark"] },
@@ -29,6 +29,25 @@
     { "id": "no-1", "type": "refuse", "q": "What is Build A Bear's share price today?" },
     { "id": "no-2", "type": "refuse", "q": "What is the corporate tax rate in Malaysia?" },
     { "id": "no-3", "type": "refuse", "q": "How do I value a company with a DCF?" },
-    { "id": "no-4", "type": "refuse", "q": "What is Tesla's pricing strategy?" }
+    { "id": "no-4", "type": "refuse", "q": "What is Tesla's pricing strategy?" },
+    {"id":"real-1","type":"partial","q":"I am meeting an airline that has a cash flow problem","docs":["AR collection case study","Cobild (Construction)","Sweetwater","Toast","Red Bull","Ryanair","Lifco (M&A)","NASDAQ Engineering Services Firm (\"Coffee\" / Traffic Light Report)"],"note":"asked repeatedly before a client meeting; any cash flow case helps"},
+    {"id":"real-2","type":"answer","q":"what cobild did?","docs":["Cobild (Construction)","Cobild (Power of a Day)"]},
+    {"id":"real-3","type":"answer","q":"What did the National Skin Care do?","docs":["National Skin Cancer Clinics (Healthcare / Paul Elmslie)"],"note":"the title says \"Skin Cancer Clinics\": the person uses a shorter name"},
+    {"id":"real-4","type":"answer","q":"Give me inventory days from Build A Bear and AP days in FIGS","tags":["Build A Bear","FIGS"],"docs":["Build A Bear","FIGS"],"minDocs":2},
+    {"id":"real-5","type":"partial","q":"give me both AP days and AR days for FIGS","tags":["FIGS"],"docs":["FIGS"],"note":"there is no AR days record for FIGS: must say so"},
+    {"id":"real-6","type":"refuse","q":"What is inside the Alan Miltz?"},
+    {"id":"real-7","type":"refuse","q":"What is CIMB bank"},
+    {"id":"real-8","type":"partial","q":"should i play price war?","docs":["Sweetwater","Room & Board","Build A Bear","Catalina Crunch","YETI"],"note":"no document says \"price war\"; the cases on not competing on price answer it"},
+    {"id":"fu-1","type":"answer","history":["How did Gymshark use influencers?"],"q":"what about their inventory?","docs":["Gymshark"]},
+    {"id":"fu-2","type":"answer","history":["How did Catalina Crunch deal with rising ingredient costs?"],"q":"and their talent?","docs":["Catalina Crunch"]},
+    {"id":"more-1","type":"more","history":["How can a company avoid holding unsold finished goods?"],"q":"got more?","seen":["Gymshark","Build A Bear"]},
+    {"id":"zh-1","type":"answer","liveOnly":true,"q":"公司如何在没有银行贷款的情况下增长？","docs":["Room & Board"]},
+    {"id":"free-1","type":"free","q":"who are you","kind":"library","has":"Advisory Brain"},
+    {"id":"free-2","type":"free","q":"Which lever has the highest record","kind":"library","has":"most records"},
+    {"id":"free-3","type":"free","q":"what is the latest updated doc","kind":"library","has":"Most recently added"},
+    {"id":"free-4","type":"free","q":"how many materials do we have","kind":"library","has":"materials"},
+    {"id":"free-5","type":"free","q":"hi there","kind":"greeting"},
+    {"id":"free-6","type":"free","q":"thank you so much","kind":"greeting"},
+    {"id":"free-7","type":"free","q":"bye bye","kind":"greeting"}
   ]
 }
