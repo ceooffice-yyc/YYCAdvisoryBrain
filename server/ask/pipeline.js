@@ -15,12 +15,14 @@
 //   records:  async () -> all lever records,
 //   docIndex: async () -> [{ id, title, doc_type, industry }],
 //   now?:     () -> ms
+//   onStep?:  ({ id, state: 'start' | 'done', ms?, info? })   progress for the chat screen (server/ask/steps.js)
 // }
 
 import { isSmallTalk, GREETING_REPLY, analyzeQuestion, searchHints } from './router.js';
 import { rankRecords, buildContext } from './context.js';
 import { buildAnswerPrompt } from './prompt.js';
 import { finalizeAnswer } from './postprocess.js';
+import { stepLog } from './steps.js';
 
 export class AskError extends Error {
   constructor(kind, message, extra = {}) { super(message); this.kind = kind; Object.assign(this, extra); }
@@ -46,6 +48,8 @@ export async function runAsk(input, deps) {
   if (isSmallTalk(question)) return { ...empty, kind: 'greeting', answerable: true, text: GREETING_REPLY, notes: {}, trace: {} };
 
   const history = formatHistory(input.history);
+  const steps = stepLog(deps.onStep, now);
+  steps.start('understand');
   let records;
   let index;
   try {
@@ -63,6 +67,8 @@ export async function runAsk(input, deps) {
   if (about.length && !about.some((title) => named.includes(title.toLowerCase()))) analysis.standalone = `${analysis.standalone} (about ${about.join(', ')})`;
   const hints = searchHints(analysis, question);
   const keywordText = hints.join(' ');
+  steps.end('understand', { intent: analysis.intent, standalone: analysis.standalone, keywords: (analysis.keywords || []).slice(0, 8) });
+  steps.start('search');
 
   let retrieval;
   try {
@@ -82,24 +88,32 @@ export async function runAsk(input, deps) {
     limit: isList ? analysis.count : 6, lever: isList ? analysis.lever : null, diverse: isList, focusIds: taggedIds,
   });
 
+  const found = [...new Set(chunks.map((c) => c.doc_id))].map((id) => docs.get(id).title);
+  steps.end('search', { library: index.length, passages: chunks.length, records: ranked.length, mode: retrieval.mode, materialCount: found.length, materials: found.slice(0, 6) });
+
   const base = {
     notes: { intent: analysis.intent, count: analysis.count, lever: analysis.lever || null, keywords: analysis.keywords, standalone: analysis.standalone, analysis: analysis.source, mode: retrieval.mode, chunks: chunks.length, records: ranked.length },
   };
   // nothing at all was found: say so without spending an AI call
-  if (!chunks.length && !ranked.length) return { ...empty, ...base, kind: 'answer', answerable: false, text: '', trace: { ms: { analysis: t1 - t0, retrieve: t2 - t1, answer: 0, total: now() - t0 } } };
+  if (!chunks.length && !ranked.length) return { ...empty, ...base, kind: 'answer', answerable: false, text: '', steps: steps.done, trace: { ms: { analysis: t1 - t0, retrieve: t2 - t1, answer: 0, total: now() - t0 } } };
 
+  steps.start('write');
   const context = buildContext({ chunks, docs, records: ranked });
   const prompt = buildAnswerPrompt({ question, history, sourcesBlock: context.sourcesBlock, recordsBlock: context.recordsBlock, intent: analysis.intent, count: analysis.count, about });
   const raw = await deps.llm.json(prompt, { maxTokens: 2000, retries: 1, expectedOutput: 800 });
   const t3 = now();
+  steps.end('write', { passages: context.usedChunks.length, records: context.usedRecords.length });
+  steps.start('check');
 
   const final = finalizeAnswer({ raw, context, question, keywordText, docs, docIds: index.map((d) => d.id), mode: retrieval.mode, allChunks: chunks });
+  steps.end('check', { sources: (final.citations || []).length, unmatched: (final.unsupportedFigures || []).length, covered: final.answerable !== false });
   const seenDocs = new Map();
   [...chunks].sort((a, b) => b.score - a.score).forEach((c) => { if (!seenDocs.has(c.doc_id)) seenDocs.set(c.doc_id, { doc_id: c.doc_id, title: docs.get(c.doc_id).title, score: Number((c.score || 0).toFixed(4)) }); });
   return {
     ...final,
     ...base,
     kind: 'answer',
+    steps: steps.done,
     retrieved: [...seenDocs.values()],
     trace: {
       chunkRefs: context.usedChunks.map((c) => `${c.doc_id}#${c.pos}`),

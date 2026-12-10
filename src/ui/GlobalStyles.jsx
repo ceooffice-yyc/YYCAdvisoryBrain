@@ -321,10 +321,31 @@ export function GlobalStyles() {
       .yyc-cites-label { font-size: 11px; color: ${P.faint}; font-weight: 600; }
       .yyc-cite-btn { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; padding: 5px 11px; border: 1px solid rgba(184,134,11,0.4); background: ${P.goldSoft}; color: ${P.maroonText}; cursor: pointer; border-radius: 999px; font-weight: 650; font-family: inherit; transition: all .15s; }
       .yyc-cite-btn:hover { background: ${P.wash}; border-color: ${P.goldText}; transform: translateY(-1px); }
-      .yyc-typing { display: inline-flex; align-items: center; gap: 4px; padding: 12px 16px; background: ${P.card}; border: 1px solid ${P.line}; border-left: 3px solid ${P.crimson}; border-radius: 4px 16px 16px 16px; box-shadow: ${P.s1}; }
-      .yyc-typing span { width: 6px; height: 6px; border-radius: 50%; background: ${P.faint}; animation: yycDot 1.2s infinite; }
-      .yyc-typing span:nth-child(2) { animation-delay: .15s; }
-      .yyc-typing span:nth-child(3) { animation-delay: .3s; }
+      .yyc-typing { width: min(430px, 100%); min-width: 0; padding: 10px 16px 11px 12px; background: ${P.card}; border: 1px solid ${P.line}; border-radius: 4px 16px 16px 16px; box-shadow: ${P.s2}; position: relative; overflow: hidden; }
+      .yyc-typing::before { content: ""; position: absolute; left: 0; top: 0; height: 2px; width: 40%; background: linear-gradient(90deg, transparent, ${P.crimson}, ${P.gold}, transparent); animation: yycSweep 1.8s linear infinite; }
+      @keyframes yycSweep { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+      .yyc-think-row { display: flex; align-items: center; gap: 12px; }
+      .yyc-think-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 5px; }
+      .yyc-neurons { flex: none; overflow: visible; }
+      .yyc-neurons-halo { fill: ${P.crimsonSoft}; transform-origin: 20px 20px; animation: yycHalo 1.6s ease-in-out infinite; }
+      .yyc-neurons-edge { stroke: ${P.gold}; stroke-width: .8; opacity: .55; animation: none !important; }
+      .yyc-neurons-link { stroke: ${P.crimson}; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 4 14; animation: yycSignal 1s linear infinite; }
+      .yyc-neurons-node { fill: ${P.gold}; animation: yycFire 1.02s ease-in-out infinite; }
+      .yyc-neurons-core { fill: ${P.crimson}; transform-origin: 20px 20px; animation: yycHalo 1.1s ease-in-out infinite; }
+      @keyframes yycSignal { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 18; } }
+      @keyframes yycFire { 0%, 100% { opacity: .35; } 35% { opacity: 1; } }
+      @keyframes yycHalo { 0%, 100% { transform: scale(.88); } 50% { transform: scale(1.08); } }
+      .yyc-think-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 11.5px; }
+      .yyc-think-bar { display: inline-flex; gap: 4px; }
+      .yyc-think-bar i { width: 28px; height: 4px; border-radius: 4px; background: ${P.line}; }
+      .yyc-think-bar i.is-done { background: ${P.crimson}; }
+      .yyc-think-bar i.is-now { background: ${P.gold}; animation: yycFire .9s ease-in-out infinite; }
+      .yyc-think-draft { display: flex; flex-direction: column; gap: 6px; margin: 9px 0 1px 64px; }
+      .yyc-think-draft b { display: block; height: 7px; border-radius: 6px; background: linear-gradient(90deg, ${P.wash} 25%, ${P.lineDark} 45%, ${P.wash} 65%); background-size: 300% 100%; transform-origin: 0 50%; animation: yycGrow .7s ease both, yycShine 1.3s linear infinite; }
+      .yyc-think-draft b:nth-child(2) { width: 86%; animation-delay: .45s, 0s; }
+      .yyc-think-draft b:nth-child(3) { width: 58%; animation-delay: .9s, 0s; }
+      @keyframes yycGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+      @keyframes yycShine { from { background-position: 100% 0; } to { background-position: -50% 0; } }
       .yyc-chat-input-wrap { border-top: 1px solid ${P.line}; padding: 14px 16px; background: ${P.card}; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
       .yyc-chat-input-wrap > .yyc-tag-row { flex: 1 1 100%; }
       .yyc-chat-input { flex: 1 1 0; min-width: 0; }
@@ -342,7 +363,20 @@ export function GlobalStyles() {
       .yyc-web-switch.is-disabled .yyc-web-track { opacity: .5; }
       .yyc-web-switch.is-disabled .yyc-web-text { color: ${P.sub}; }
       .yyc-web-hint { font-size: 12px; color: ${P.sub}; line-height: 1.4; }
-      .yyc-typing-note { align-self: center; margin-left: 10px; font-size: 12.5px; color: ${P.sub}; }
+      .yyc-typing-note { color: ${P.sub}; }
+      .yyc-think-live { min-width: 0; font-size: 13.5px; font-weight: 650; line-height: 1.4; color: ${P.ink}; }
+      .yyc-think-line { display: inline-block; animation: yycThink .3s ease both; }
+      @keyframes yycThink { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .yyc-think-line, .yyc-typing::before, .yyc-typing circle, .yyc-typing line, .yyc-think-bar i, .yyc-think-draft b { animation: none !important; } }
+      .yyc-think { margin-top: 8px; font-size: 12.5px; color: ${P.sub}; }
+      .yyc-think > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border: 1px solid ${P.line}; border-radius: 999px; background: ${P.card}; cursor: pointer; font-weight: 600; list-style: none; }
+      .yyc-think > summary::-webkit-details-marker { display: none; }
+      .yyc-think > summary::after { content: "▸"; font-size: 11px; transition: transform .15s; }
+      .yyc-think[open] > summary::after { transform: rotate(90deg); }
+      .yyc-think ol { margin: 8px 0 0; padding: 10px 14px; list-style: none; border: 1px solid ${P.line}; border-radius: 12px; background: ${P.card}; display: flex; flex-direction: column; gap: 10px; }
+      .yyc-think-head { display: flex; justify-content: space-between; gap: 12px; color: ${P.ink}; }
+      .yyc-think-time { font-variant-numeric: tabular-nums; font-weight: 500; color: ${P.faint}; }
+      .yyc-think-detail { margin-top: 2px; line-height: 1.5; overflow-wrap: anywhere; }
       .yyc-ai-note { margin-top: 8px; font-size: 11.5px; font-style: italic; line-height: 1.45; color: ${P.sub}; }
       .yyc-web { margin-top: 10px; padding: 12px 14px; border: 1px solid ${P.line}; border-left: 3px solid ${P.gold}; border-radius: 12px; background: ${P.paper}; font-size: 13.5px; line-height: 1.55; }
       .yyc-web-head { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: ${P.sub}; }

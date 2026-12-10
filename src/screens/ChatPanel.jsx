@@ -8,6 +8,7 @@ import { askAI, describeAskError } from "../lib/ai.js";
 import { P } from "../theme.js";
 import { Icon } from "../ui/Icon.jsx";
 import { Skeleton } from "../ui/Skeleton.jsx";
+import { ThinkingLive, ThinkingSummary } from "./Thinking.jsx";
 import { CopyButton } from "../ui/CopyButton.jsx";
 import { formatAnswer } from "../lib/copy.js";
 import { MarkdownLite } from "../ui/MarkdownLite.jsx";
@@ -51,6 +52,7 @@ const needsDisclaimer = (m) => m.role === "ai" && !m.greeting && ((!m.refused &&
 export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }) {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState({ step: null, found: null }); // what the server is doing right now
   const [mention, setMention] = useState(null);   // {query} while "@…" is being typed
   const [mIdx, setMIdx] = useState(0);
   const [taggedDocs, setTaggedDocs] = useState([]); // [{id,title}] forced into retrieval
@@ -153,7 +155,8 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
   const liveRef = useRef({ index, levers });
   liveRef.current = { index, levers };
   const localRetriever = useMemo(() => makeLocalRetriever(() => window.db.getDocuments(liveRef.current.index.map((d) => d.id)), { ttlMs: 30000 }), []);
-  const askInBrowser = (payload) => runAsk(payload, {
+  const askInBrowser = (payload, onStep) => runAsk(payload, {
+    onStep,
     llm: { json: (prompt, o = {}) => askAI(prompt, o.maxTokens || 1500, o.retries ?? 1) },
     retrieve: localRetriever.retrieve,
     records: async () => liveRef.current.levers,
@@ -172,6 +175,16 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
 
   const company = webActive ? carriedCompany(msgs) : "";
   const dropCompany = () => setMsgs((ms) => ms.map((m, k) => (k === ms.length - 1 ? { ...m, companyDropped: true } : m)));
+
+  /* Follows the steps of one question; `made()` gives the record that is kept with the answer. */
+  const follow = () => {
+    const started = Date.now();
+    setProgress({ step: null, found: null });
+    return {
+      onStep: (s) => setProgress((p) => ({ step: s.state === "start" ? s : p.step, found: s.id === "search" && s.state === "done" ? s.info : p.found })),
+      made: (r) => (r.steps && r.steps.length ? { thinking: { steps: r.steps, ms: Date.now() - started } } : {}),
+    };
+  };
 
   const send = async (forcedText) => {
     const question = (typeof forcedText === "string" ? forcedText : q).trim();
@@ -193,17 +206,18 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
       ...(company ? { lastCompany: company } : {}),
     };
     setTaggedDocs([]);
+    const run = follow();
     try {
       let r;
       if (hosted) {
-        try { r = await window.db.ask(payload); } catch (e) { if (e.kind !== "unavailable") throw e; } // this server has no /api/ask yet: do it here instead
+        try { r = await window.db.ask(payload, run.onStep); } catch (e) { if (e.kind !== "unavailable") throw e; } // this server has no /api/ask yet: do it here instead
       }
-      if (!r) r = await askInBrowser(payload);
+      if (!r) r = await askInBrowser(payload, run.onStep);
       if (!r.answerable) {
-        setMsgs((m) => [...m, { role: "ai", refused: true, text: t.refused, closest: r.closest, retrieved: r.retrieved, logId: r.logId, web: r.web }]);
+        setMsgs((m) => [...m, { role: "ai", refused: true, text: t.refused, closest: r.closest, retrieved: r.retrieved, logId: r.logId, web: r.web, ...run.made(r) }]);
         if (!r.gapLogged) await window.db.gapAdd(question); // on the hosted site the server has already put it on the Gap list
       } else {
-        setMsgs((m) => [...m, { role: "ai", text: r.text, citations: r.citations, evidence: r.evidence, retrieved: r.retrieved, unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, logId: r.logId, greeting: r.kind === "greeting", web: r.web }]);
+        setMsgs((m) => [...m, { role: "ai", text: r.text, citations: r.citations, evidence: r.evidence, retrieved: r.retrieved, unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, logId: r.logId, greeting: r.kind === "greeting", web: r.web, ...run.made(r) }]);
       }
     } catch (e) {
       setMsgs((m) => [...m, { role: "ai", refused: true, text: describeAskError(e, t) }]);
@@ -232,9 +246,10 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
     const question = `${t.causeAsk} ${causes.map((c) => c.text).join("; ")}`.slice(0, 1900);
     setMsgs((ms) => [...ms, { role: "user", text: question }]); // no "tags": a carried @ tag stays for the next question
     setBusy(true);
+    const run = follow();
     try {
-      const r = await window.db.ask({ question, history: [], causes, issue });
-      setMsgs((ms) => [...ms, { role: "ai", text: r.text, citations: r.citations, evidence: r.evidence, retrieved: r.retrieved, unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, logId: r.logId }]);
+      const r = await window.db.ask({ question, history: [], causes, issue }, run.onStep);
+      setMsgs((ms) => [...ms, { role: "ai", text: r.text, citations: r.citations, evidence: r.evidence, retrieved: r.retrieved, unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, logId: r.logId, ...run.made(r) }]);
     } catch (e) {
       setMsgs((ms) => [...ms, { role: "ai", refused: true, text: describeAskError(e, t) }]);
     }
@@ -319,6 +334,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
                       {m.uncited && <div>{t.uncitedNote}</div>}
                     </div>
                   )}
+                  {m.role === "ai" && m.thinking && <ThinkingSummary t={t} thinking={m.thinking} />}
                   {m.role === "ai" && m.web && <WebResearch web={m.web} t={t} busy={busy} onRerun={(c) => rerunWeb(i, c)} onFind={findSolutions} />}
                   {m.role === "ai" && (canCopy(m) || m.logId || sourceCounts(m, t).any) && (
                     <div className="yyc-msg-actions">
@@ -352,8 +368,8 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
           {busy && (
             <div className="yyc-msg-row">
               <div className="yyc-avatar is-ai"><Icon name="brain" size={13} /></div>
-              <div className="yyc-typing"><span /><span /><span /></div>
-              {webActive && !(msgs[msgs.length - 1] || {}).text?.startsWith(t.causeAsk) && <span className="yyc-typing-note" role="status">{t.webSearching}</span>}
+              <ThinkingLive t={t} step={progress.step} found={progress.found}
+                note={webActive && !progress.step && !(msgs[msgs.length - 1] || {}).text?.startsWith(t.causeAsk) ? t.webSearching : ""} />
             </div>
           )}
         </div>

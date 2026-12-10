@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url';
 import { loadGroqKeys } from './groqProxy.js';
 import { handleGroq } from './groqHandler.js';
 import { handleDb, dbConfigured } from './db.js';
-import { handleAsk } from './ask/handler.js';
+import { respondAsk } from './ask/respond.js';
 import { withSecurityHeaders } from './securityHeaders.js';
 import compression from 'compression';
 
@@ -46,11 +46,7 @@ app.all('/api/db', async (req, res) => {
 });
 
 // Ask the Brain, answered on the server (search + AI + references): see server/ask/handler.js
-app.all('/api/ask', async (req, res) => {
-  const out = await handleAsk({ method: req.method, body: req.body, headers: req.headers, ip: req.ip });
-  res.set('Cache-Control', 'no-store');
-  send(res, out);
-});
+app.all('/api/ask', (req, res) => respondAsk(req, res, { ip: req.ip }));
 
 // Any other /api address does not exist: say so as JSON, never as a page.
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));

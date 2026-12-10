@@ -5,6 +5,7 @@
 
 import { rankRecords, buildContext } from './context.js';
 import { finalizeAnswer } from './postprocess.js';
+import { stepLog } from './steps.js';
 
 const MAX_CAUSES = 5;
 const NOT_COVERED = 'Nothing in our materials covers this cause.';
@@ -69,6 +70,8 @@ ${recordsBlock || '(none)'}`;
 export async function runCauses({ issue = '', causes }, deps) {
   const now = deps.now || Date.now;
   const t0 = now();
+  const steps = stepLog(deps.onStep, now);
+  steps.start('search');
   const [records, index] = await Promise.all([deps.records(), deps.docIndex()]);
   const docs = new Map(index.map((d) => [d.id, { ...d, sections: [] }]));
   const titleOf = (id) => docs.get(id) && docs.get(id).title;
@@ -80,10 +83,15 @@ export async function runCauses({ issue = '', causes }, deps) {
   const ranked = inTurns(queries.map((q) => rankRecords({ question: q, keywordText: '', records, titleOf, limit: 4 })), (r) => r.id, 12);
 
   const context = buildContext({ chunks, docs, records: ranked });
+  const materials = [...new Set(chunks.map((c) => c.doc_id))].map((id) => docs.get(id).title);
+  steps.end('search', { library: index.length, passages: chunks.length, records: ranked.length, materialCount: materials.length, materials: materials.slice(0, 6) });
+  steps.start('write');
   const raw = chunks.length || ranked.length
     ? await deps.llm.json(buildCausesPrompt({ issue, causes, sourcesBlock: context.sourcesBlock, recordsBlock: context.recordsBlock }), { maxTokens: 1500, retries: 1, expectedOutput: 600 })
     : {};
 
+  steps.end('write', { passages: context.usedChunks.length, records: context.usedRecords.length });
+  steps.start('check');
   const sourceOf = (tag) => context.recordTags.get(tag) || context.chunkTags.get(tag);
   const items = Array.isArray(raw && raw.items) ? raw.items : [];
   let covered = 0;
@@ -103,8 +111,10 @@ export async function runCauses({ issue = '', causes }, deps) {
   const base = covered
     ? finalizeAnswer({ raw: { answerable: true, answer: text }, context, question: causes.map((c) => c.text).join(' '), keywordText: issue, docs, docIds: index.map((d) => d.id), mode, allChunks: chunks })
     : { answerable: true, text, citations: [], evidence: [], closest: null, unsupportedFigures: [], uncited: false };
+  steps.end('check', { sources: (base.citations || []).length, unmatched: (base.unsupportedFigures || []).length, covered: covered > 0 });
   return {
     ...base,
+    steps: steps.done,
     kind: 'causes',
     retrieved: [],
     notes: { intent: 'causes', mode, chunks: chunks.length, records: ranked.length, causes: causes.length, covered },

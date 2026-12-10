@@ -44,6 +44,7 @@ export function clientResult(r, rec = {}, web = null) {
     kind: r.kind, answerable: r.answerable, text: r.text,
     citations: r.citations, evidence: r.evidence, closest: r.closest, retrieved: r.retrieved,
     unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, notes: r.notes,
+    ...(r.steps && r.steps.length ? { steps: r.steps } : {}),
   };
 }
 
@@ -130,7 +131,7 @@ async function answerAsk(req, opts) {
 
   const sb = opts.sb || getClient(env);
   const llm = opts.llm || makeLlm({ env });
-  const deps = (opts.makeDeps || makeServerDeps)(sb, env, llm);
+  const deps = { ...(opts.makeDeps || makeServerDeps)(sb, env, llm), onStep: opts.onStep };
 
   // Online research (only when the person switched it on): it starts now and runs while the library answer is written.
   let web = null;      // what the screen is told when it did not run (off, over the limit)
@@ -148,10 +149,15 @@ async function answerAsk(req, opts) {
     const answering = () => (causes.length ? runCauses({ issue: cleanIssue(body.issue), causes }, { ...deps, now }) : runAsk({ question, history, taggedIds }, { ...deps, now }));
     const result = webOnly ? { ...WEB_ONLY } : await withTimeout(answering(), TIMEOUT_MS);
     if (online) {
+      const waited = now();
+      opts.onStep?.({ id: 'online', state: 'start' });
       try { web = await finishOnline(await online, { internalText: webOnly ? internalText : result.text }); }
       catch (e) { console.error('online research failed:', e && e.message); web = { status: 'unavailable', notes: [plainProblem('unexpected')] }; }
       // who researched what is on the Activity trail (what was sent is the company, the issue, the country and the industry: never the question)
       const f = web.company || {};
+      const onlineStep = { id: 'online', ms: web.ms || now() - waited, info: { company: f.asked || '', sources: (web.sources || []).length, status: web.status } };
+      if (result.kind !== 'web') result.steps = [...(result.steps || []), onlineStep];
+      opts.onStep?.({ ...onlineStep, state: 'done' });
       await logEvent(sb, user.email, 'web_search', f.asked || null, { issue: web.issue || null, status: web.status, sources: (web.sources || []).length, model: web.model || null, ms: web.ms || null });
     }
     if (web && web.status && result.trace) result.trace = { ...result.trace, web: { status: web.status, company: web.company && web.company.asked, sources: (web.sources || []).length, model: web.model } };
