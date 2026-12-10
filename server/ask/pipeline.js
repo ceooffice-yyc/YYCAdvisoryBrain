@@ -24,6 +24,8 @@ import { buildAnswerPrompt } from './prompt.js';
 import { finalizeAnswer } from './postprocess.js';
 import { stepLog } from './steps.js';
 import { findNames } from './names.js';
+import { draftSender } from './draft.js';
+import { cleanFollowups, fallbackFollowups } from './followups.js';
 import { isMore, quickAnswer, NOTHING_MORE, MORE_OF_WHAT } from './quick.js';
 
 export class AskError extends Error {
@@ -127,7 +129,7 @@ export async function runAsk(input, deps) {
   steps.start('write');
   const context = buildContext({ chunks, docs, records: ranked });
   const prompt = buildAnswerPrompt({ question: more ? `${asked} (give other examples: the ones from other materials were already given)` : question, history, sourcesBlock: context.sourcesBlock, recordsBlock: context.recordsBlock, intent: analysis.intent, count: analysis.count, about });
-  const raw = await deps.llm.json(prompt, { maxTokens: 2000, retries: 1, expectedOutput: 800 });
+  const raw = await deps.llm.json(prompt, { maxTokens: 2000, retries: 1, expectedOutput: 900, ...(deps.onDraft ? { onContent: draftSender(deps.onDraft) } : {}) });
   const t3 = now();
   steps.end('write', { passages: context.usedChunks.length, records: context.usedRecords.length });
   steps.start('check');
@@ -137,8 +139,18 @@ export async function runAsk(input, deps) {
   if (more && final.answerable === false) return fromLibrary(NOTHING_MORE, question, now() - t0); // not a gap in the library: it was answered a moment ago
   const seenDocs = new Map();
   [...chunks].sort((a, b) => b.score - a.score).forEach((c) => { if (!seenDocs.has(c.doc_id)) seenDocs.set(c.doc_id, { doc_id: c.doc_id, title: docs.get(c.doc_id).title, score: Number((c.score || 0).toFixed(4)) }); });
+  // "Ask next": the AI's suggestions when they pass the checks, otherwise plain ones from what the search found
+  let followups = [];
+  if (final.answerable) {
+    followups = cleanFollowups(raw && raw.followups, question);
+    if (!followups.length) {
+      const used = (final.citations || []).map((c) => c.doc_title);
+      followups = fallbackFollowups({ question: asked, titles: [...seenDocs.values()].map((d) => d.title), used: [...used, ...about], levers: ranked.map((r) => r.lever), asked: analysis.lever });
+    }
+  }
   return {
     ...final,
+    ...(followups.length ? { followups } : {}),
     ...base,
     kind: 'answer',
     steps: steps.done,

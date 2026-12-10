@@ -187,7 +187,7 @@ test('WEB-06 the AI line is not shown under a greeting, a "nothing found" reply 
   });
   await openAsk(page);
   await send(page, 'hello'); // answered on the screen, never sent anywhere
-  await expect(page.getByText(/I'm the YYC Advisory Brain/)).toBeVisible();
+  await expect(page.getByText('Hi! How can I help you?')).toBeVisible();
   await expect(page.locator('.yyc-ai-note')).toHaveCount(0);
   await send(page, 'Something the library does not cover at all');
   await expect(page.getByText(/isn't covered in the YYC knowledge base yet/)).toBeVisible({ timeout: 15_000 });
@@ -336,7 +336,7 @@ test('WEB-10 an answer with no sources and no rating has just the Copy button, a
   await fakeAsk(page, () => ({ kind: 'answer', answerable: true, text: 'A short answer.', citations: [], evidence: [], retrieved: [] })); // no log id: no rating
   await openAsk(page);
   await send(page, 'hello');
-  await expect(page.getByText(/I'm the YYC Advisory Brain/)).toBeVisible();
+  await expect(page.getByText('Hi! How can I help you?')).toBeVisible();
   await expect(page.locator('.yyc-msg-actions')).toHaveCount(0); // a greeting has no toolbar at all
   await send(page, 'Tell me something short');
   await expect(page.getByText('A short answer.')).toBeVisible({ timeout: 15_000 });

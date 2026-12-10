@@ -6,6 +6,7 @@ import { runAsk } from "../../server/ask/pipeline.js";
 import { isSmallTalk, smallTalkReply } from "../../server/ask/router.js";
 import { isMore } from "../../server/ask/quick.js";
 import { findNames } from "../../server/ask/names.js";
+import { createReveal } from "../lib/reveal.js";
 import { askAI, describeAskError } from "../lib/ai.js";
 import { P } from "../theme.js";
 import { Icon } from "../ui/Icon.jsx";
@@ -52,6 +53,8 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState({ step: null, found: null }); // what the server is doing right now
+  const [draft, setDraft] = useState(""); // the answer while it is being written, shown word by word
+  const revealRef = useRef(null);
   const [mention, setMention] = useState(null);   // {query} while "@…" is being typed
   const [mIdx, setMIdx] = useState(0);
   const [taggedDocs, setTaggedDocs] = useState([]); // [{id,title}] forced into retrieval
@@ -155,7 +158,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
   liveRef.current = { index, levers };
   const localRetriever = useMemo(() => makeLocalRetriever(() => window.db.getDocuments(liveRef.current.index.map((d) => d.id)), { ttlMs: 30000 }), []);
   const askInBrowser = (payload, onStep) => runAsk(payload, {
-    onStep,
+    onStep, // no drafts here: this mode asks the AI through the plain proxy, and the answer is shown when it is complete
     llm: { json: (prompt, o = {}) => askAI(prompt, o.maxTokens || 1500, o.retries ?? 1) },
     retrieve: localRetriever.retrieve,
     records: async () => liveRef.current.levers,
@@ -179,11 +182,22 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
   const follow = () => {
     const started = Date.now();
     setProgress({ step: null, found: null });
+    setDraft("");
+    revealRef.current?.stop();
+    const reveal = createReveal(setDraft, { instant: !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches });
+    revealRef.current = reveal;
     return {
+      onDraft: reveal.push,
+      shown: reveal.finish, // resolves when everything that arrived has been shown
+      end: () => { reveal.stop(); setDraft(""); },
       onStep: (s) => setProgress((p) => ({ step: s.state === "start" ? s : p.step, found: s.id === "search" && s.state === "done" ? s.info : p.found })),
       made: (r) => (r.steps && r.steps.length ? { thinking: { steps: r.steps, ms: Date.now() - started } } : {}),
     };
   };
+
+  useEffect(() => () => revealRef.current?.stop(), []);
+  // keeps the newest words in view, unless the reader has scrolled up
+  useEffect(() => { const box = scrollBoxRef.current; if (draft && box && box.scrollHeight - box.scrollTop - box.clientHeight < 140) box.scrollTop = box.scrollHeight; }, [draft]);
 
   /* the materials already given since the last real question, so that "got more?" brings different ones */
   const alreadyGiven = () => {
@@ -216,20 +230,22 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
     try {
       let r;
       if (hosted) {
-        try { r = await window.db.ask(payload, run.onStep); } catch (e) { if (e.kind !== "unavailable") throw e; } // this server has no /api/ask yet: do it here instead
+        try { r = await window.db.ask(payload, run.onStep, run.onDraft); } catch (e) { if (e.kind !== "unavailable") throw e; } // this server has no /api/ask yet: do it here instead
       }
       if (!r) r = await askInBrowser(payload, run.onStep);
+      if (r.answerable) await run.shown(); // finish writing it out before the finished answer takes its place
       // materials recognised by name are kept like @ tags: shown above the input, carried to the follow-up, removable
       if (!tags.length && r.named?.length) setMsgs((m) => { const at = m.findLastIndex((x) => x.role === "user"); return m.map((x, k) => (k === at ? { ...x, tags: r.named } : x)); });
       if (!r.answerable) {
         setMsgs((m) => [...m, { role: "ai", refused: true, text: t.refused, closest: r.closest, retrieved: r.retrieved, logId: r.logId, web: r.web, ...run.made(r) }]);
         if (!r.gapLogged) await window.db.gapAdd(question); // on the hosted site the server has already put it on the Gap list
       } else {
-        setMsgs((m) => [...m, { role: "ai", text: r.text, citations: r.citations, evidence: r.evidence, retrieved: r.retrieved, unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, logId: r.logId, greeting: r.kind === "greeting" || r.kind === "library", web: r.web, ...run.made(r) }]);
+        setMsgs((m) => [...m, { role: "ai", text: r.text, citations: r.citations, evidence: r.evidence, retrieved: r.retrieved, unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, logId: r.logId, greeting: r.kind === "greeting" || r.kind === "library", followups: r.followups, web: r.web, ...run.made(r) }]);
       }
     } catch (e) {
       setMsgs((m) => [...m, { role: "ai", refused: true, text: describeAskError(e, t) }]);
     }
+    run.end();
     setBusy(false);
   };
 
@@ -261,6 +277,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
     } catch (e) {
       setMsgs((ms) => [...ms, { role: "ai", refused: true, text: describeAskError(e, t) }]);
     }
+    run.end();
     setBusy(false);
   };
 
@@ -368,10 +385,25 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
                   )}
                   {m.role === "ai" && m.srcOpen && <SourcesPanel id={`src-${i}`} m={m} t={t} openPreview={openPreview} />}
                   {needsDisclaimer(m) && <div className="yyc-ai-note">{t.aiDisclaimer}</div>}
+                  {m.role === "ai" && i === msgs.length - 1 && !busy && m.followups?.length > 0 && (
+                    <div className="yyc-followups" role="group" aria-label={t.askNext}>
+                      <span className="yyc-followups-label">{t.askNext}</span>
+                      {m.followups.map((f) => <button type="button" key={f} className="yyc-followup" onClick={() => send(f)}>{f}</button>)}
+                    </div>
+                  )}
                 </div>
                 {m.role === "user" && <div className="yyc-avatar is-user"><Icon name="user" size={13} /></div>}
               </div>
             ))
+          )}
+          {busy && draft && (
+            <div className="yyc-msg-row">
+              <div className="yyc-avatar is-ai"><Icon name="brain" size={13} /></div>
+              <div style={{ maxWidth: "82%" }}>
+                <div className="yyc-bubble is-ai yyc-draft"><MarkdownLite text={draft} /></div>
+                <div className="yyc-draft-note" role="status">{t.draftNote}</div>
+              </div>
+            </div>
           )}
           {busy && (
             <div className="yyc-msg-row">

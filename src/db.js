@@ -8,7 +8,7 @@
 // handed to the app as the same `config` object it always used; remotely they are rows of the `levers` table.
 
 /* The reply to Ask the Brain: either one JSON object, or (when progress was asked for) one JSON object per line, ending in { done }. */
-export async function readAskReply(res, onStep) {
+export async function readAskReply(res, onStep, onDraft) {
   if (!res.body || !(res.headers.get("content-type") || "").includes("ndjson")) {
     let data = null;
     try { data = await res.json(); } catch { /* empty body */ }
@@ -20,7 +20,7 @@ export async function readAskReply(res, onStep) {
   let done = null;
   const take = (line) => {
     if (!line.trim()) return;
-    try { const msg = JSON.parse(line); if (msg.step) onStep?.(msg.step); if (msg.done) done = msg.done; } catch { /* a broken line is skipped */ }
+    try { const msg = JSON.parse(line); if (msg.step) onStep?.(msg.step); if (msg.draft) onDraft?.(msg.draft); if (msg.done) done = msg.done; } catch { /* a broken line is skipped */ }
   };
   for (;;) {
     const part = await reader.read();
@@ -267,9 +267,9 @@ export function makeRemoteDb(storage) {
     },
     /* Ask the Brain, answered on the server (POST /api/ask). Throws an Error with { kind, waitSec } for rate limits, so the screen can say how
        long to wait, and kind "unavailable" when this server has no /api/ask (the caller then runs the same pipeline in the browser). */
-    async ask(payload, onStep) {
+    async ask(payload, onStep, onDraft) {
       const res = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json", ...(await storage.authHeader()) }, body: JSON.stringify(onStep ? { ...payload, stream: true } : payload) });
-      const { status, data } = await readAskReply(res, onStep);
+      const { status, data } = await readAskReply(res, onStep, onDraft);
       if (status === 401) window.dispatchEvent(new Event("yyc-auth-expired"));
       if (status < 200 || status >= 300) {
         const err = new Error((data && data.error) || `Ask the Brain failed (${status})`);

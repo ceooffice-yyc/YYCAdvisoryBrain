@@ -7,7 +7,8 @@
 export function buildAnswerPrompt({ question, history, sourcesBlock, recordsBlock, intent, count, about = [] }) {
   return `You are the closed-book Q&A engine of YYC's internal advisory knowledge base. You may ONLY use the SOURCES and LEVER RECORDS below. You must NOT use any external or general knowledge, even if you know the answer.
 
-Return ONLY a JSON object, no fences: {"answerable": true|false, "answer": "<the answer, or an empty string if not answerable>"}
+Return ONLY a JSON object, no fences: {"answerable": true|false, "answer": "<the answer, or an empty string if not answerable>", "followups": ["<question>", "<question>", "<question>"]}
+Write the keys in that order.
 
 Rules:
 - If the sources do not contain enough information to answer, set answerable=false. Never guess, never pad with general knowledge.
@@ -24,6 +25,7 @@ ${intent === 'list' ? `- LIST REQUEST: give up to ${count} distinct items. Use t
 - Be concise and practical: the reader is a YYC advisor preparing for a client conversation.
 - If the message is only a greeting such as "hi" or "hello", reply briefly, e.g. "Hi! How can I help you?" with answerable=true.
 - ANSWER LANGUAGE: English.
+- FOLLOWUPS: up to 3 short questions (under 12 words) the advisor might ask next, ONLY ones the SOURCES or LEVER RECORDS above can answer and your answer did not already cover. Name the company where it helps. No figures or tags in them. Write them in the language of the QUESTION. If there is nothing more to ask, use [].
 
 RECENT CONVERSATION:
 ${history || '(none)'}

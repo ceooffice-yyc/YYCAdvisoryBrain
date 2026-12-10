@@ -377,6 +377,12 @@ export function GlobalStyles() {
       .yyc-think-head { display: flex; justify-content: space-between; gap: 12px; color: ${P.ink}; }
       .yyc-think-time { font-variant-numeric: tabular-nums; font-weight: 500; color: ${P.faint}; }
       .yyc-think-detail { margin-top: 2px; line-height: 1.5; overflow-wrap: anywhere; }
+      .yyc-draft-note { margin-top: 7px; font-size: 11.5px; line-height: 1.45; color: ${P.sub}; }
+      .yyc-followups { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+      .yyc-followups-label { width: 100%; font-size: 11px; font-weight: 700; color: ${P.sub}; text-transform: uppercase; letter-spacing: .06em; }
+      .yyc-followup { min-height: 36px; padding: 7px 14px; border: 1px solid ${P.lineDark}; border-radius: 999px; background: ${P.card}; color: ${P.ink}; font-family: inherit; font-size: 12.5px; font-weight: 550; line-height: 1.4; text-align: left; cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
+      .yyc-followup:hover { border-color: ${P.crimsonText}; color: ${P.crimsonText}; background: ${P.crimsonSoft}; }
+      @media (max-width: 640px) { .yyc-followup { width: 100%; min-height: 44px; border-radius: 12px; } }
       .yyc-ai-note { margin-top: 8px; font-size: 11.5px; font-style: italic; line-height: 1.45; color: ${P.sub}; }
       .yyc-web { margin-top: 10px; padding: 12px 14px; border: 1px solid ${P.line}; border-left: 3px solid ${P.gold}; border-radius: 12px; background: ${P.paper}; font-size: 13.5px; line-height: 1.55; }
       .yyc-web-head { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: ${P.sub}; }

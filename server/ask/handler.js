@@ -47,6 +47,7 @@ export function clientResult(r, rec = {}, web = null) {
     unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, notes: r.notes,
     ...(r.steps && r.steps.length ? { steps: r.steps } : {}),
     ...(r.named && r.named.length ? { named: r.named } : {}),
+    ...(r.followups && r.followups.length ? { followups: r.followups } : {}),
   };
 }
 
@@ -134,7 +135,7 @@ async function answerAsk(req, opts) {
 
   const sb = opts.sb || getClient(env);
   const llm = opts.llm || makeLlm({ env });
-  const deps = { ...(opts.makeDeps || makeServerDeps)(sb, env, llm), onStep: opts.onStep };
+  const deps = { ...(opts.makeDeps || makeServerDeps)(sb, env, llm), onStep: opts.onStep, onDraft: opts.onDraft };
 
   // Online research (only when the person switched it on): it starts now and runs while the library answer is written.
   let web = null;      // what the screen is told when it did not run (off, over the limit)

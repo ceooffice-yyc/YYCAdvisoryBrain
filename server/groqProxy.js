@@ -71,7 +71,36 @@ export async function forwardToGroq(body, options) {
   return out;
 }
 
-async function sendToGroq(body, { keys = loadGroqKeys(), fetchImpl = fetch, now = Date.now, log = console.log } = {}) {
+/* A streamed reply (server-sent events) is read to the end, telling `onContent` the text so far, and handed on in the same shape as an
+   ordinary reply, so nothing else needs to know how it arrived. */
+async function readStream(body, onContent) {
+  const decoder = new TextDecoder();
+  let pending = '';
+  let content = '';
+  let finish = null;
+  let usage;
+  const take = (line) => {
+    const data = line.startsWith('data:') ? line.slice(5).trim() : '';
+    if (!data || data === '[DONE]') return;
+    const event = read(data);
+    if (!event) return;
+    if (event.error) throw new Error(event.error.message || 'the stream reported an error');
+    const choice = (event.choices && event.choices[0]) || {};
+    if (choice.delta && choice.delta.content) { content += choice.delta.content; onContent(content); }
+    if (choice.finish_reason) finish = choice.finish_reason;
+    usage = event.usage || (event.x_groq && event.x_groq.usage) || usage;
+  };
+  for await (const chunk of body) {
+    const lines = (pending + decoder.decode(chunk, { stream: true })).split('\n');
+    pending = lines.pop();
+    lines.forEach(take);
+  }
+  take(pending);
+  if (!finish) throw new Error('the stream stopped early');
+  return JSON.stringify({ choices: [{ message: { content }, finish_reason: finish }], usage });
+}
+
+async function sendToGroq(body, { keys = loadGroqKeys(), fetchImpl = fetch, now = Date.now, log = console.log, onContent } = {}) {
   if (!keys.length) return { status: 500, text: JSON.stringify({ error: 'No GROQ_API_KEY is configured on the server.' }), retryAfter: null };
   const payload = typeof body === 'string' ? body : JSON.stringify(body);
   const t = now();
@@ -90,7 +119,11 @@ async function sendToGroq(body, { keys = loadGroqKeys(), fetchImpl = fetch, now 
       log(`Groq key #${i + 1}: network error (${err.message}); trying the next key`);
       continue;
     }
-    const text = await up.text();
+    let text;
+    if (up.status === 200 && onContent && up.body) {
+      try { text = await readStream(up.body, onContent); }
+      catch (err) { log(`Groq stream failed (${err.message})`); return { status: 502, text: JSON.stringify({ error: 'The AI reply was cut off' }), retryAfter: null }; }
+    } else text = await up.text();
     const header = up.headers.get('retry-after');
     if (up.status === 429) {
       const wait = Math.max(header ? parseFloat(header) * 1000 : 0, waitFromMessage(text)) || 60000;
