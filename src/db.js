@@ -267,8 +267,8 @@ export function makeRemoteDb(storage) {
     },
     /* Ask the Brain, answered on the server (POST /api/ask). Throws an Error with { kind, waitSec } for rate limits, so the screen can say how
        long to wait, and kind "unavailable" when this server has no /api/ask (the caller then runs the same pipeline in the browser). */
-    async ask(payload, onStep, onDraft) {
-      const res = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json", ...(await storage.authHeader()) }, body: JSON.stringify(onStep ? { ...payload, stream: true } : payload) });
+    async ask(payload, onStep, onDraft, signal) {
+      const res = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json", ...(await storage.authHeader()) }, body: JSON.stringify(onStep ? { ...payload, stream: true } : payload), signal });
       const { status, data } = await readAskReply(res, onStep, onDraft);
       if (status === 401) window.dispatchEvent(new Event("yyc-auth-expired"));
       if (status < 200 || status >= 300) {

@@ -382,6 +382,13 @@ export function GlobalStyles() {
       .yyc-think-head { display: flex; justify-content: space-between; gap: 12px; color: ${P.ink}; }
       .yyc-think-time { font-variant-numeric: tabular-nums; font-weight: 500; color: ${P.faint}; }
       .yyc-think-detail { margin-top: 2px; line-height: 1.5; overflow-wrap: anywhere; }
+      .yyc-turn-btn { margin-top: 4px; min-height: 28px; padding: 2px 8px; border: 0; border-radius: 8px; background: none; color: ${P.sub}; font-family: inherit; font-size: 12px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+      .yyc-turn-btn:hover { color: ${P.crimsonText}; }
+      @media (max-width: 899px) { .yyc-turn-btn { min-height: 44px; min-width: 44px; } }
+      .yyc-stop-icon { width: 14px; height: 14px; border-radius: 3px; background: currentColor; }
+      .yyc-draft-row { scroll-margin-bottom: calc(140px + env(safe-area-inset-bottom)); } /* clear of the phone menu and "Stop" when the page follows the words */
+      /* on a phone the page scrolls as the answer grows, so "Stop" floats above the bottom menu to stay within reach */
+      @media (max-width: 899px) { .yyc-btn-primary.yyc-send.yyc-stop { position: fixed; right: 14px; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 40; box-shadow: ${P.s2}; } }
       .yyc-draft-note { margin-top: 7px; font-size: 11.5px; line-height: 1.45; color: ${P.sub}; }
       .yyc-followups { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
       .yyc-followups-label { width: 100%; font-size: 11px; font-weight: 700; color: ${P.sub}; text-transform: uppercase; letter-spacing: .06em; }
