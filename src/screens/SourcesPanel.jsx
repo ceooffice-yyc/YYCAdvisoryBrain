@@ -23,7 +23,7 @@ export function SourcesPanel({ id, m, t, openPreview }) {
               const label = citationLabel(c);
               return (
                 <button key={j} type="button" className="yyc-cite-btn" title={label.full} onClick={() => openPreview(c.doc_id, c.section, c.record_id)}>
-                  <Icon name="file" size={11} />
+                  {m.marked ? <span className="yyc-cite-n">{j + 1}</span> : <Icon name="file" size={11} />}
                   <span className="yyc-cite-text">{label.full}</span>
                 </button>
               );

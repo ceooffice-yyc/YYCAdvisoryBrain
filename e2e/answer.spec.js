@@ -1,7 +1,7 @@
 // The answer appears word by word while it is written, then "Ask next" buttons. The server is made up.
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { signedInAs } from './helpers.js';
+import { signedInAs, library } from './helpers.js';
 
 const text = 'The bakery added a small delivery fee. Regular customers stayed, and the fee covered the rider. '.repeat(4).trim();
 const body = { kind: 'answer', answerable: true, logId: 'log-1', text, citations: [], evidence: [], retrieved: [], followups: ['How did customers react?', 'What did Northwind do about this?'] };
@@ -44,4 +44,31 @@ for (const scheme of ['light', 'dark']) {
       await expect(page.locator('.yyc-followups')).toHaveCount(0); // gone once the next question is on its way
     });
   }
+}
+
+for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 667 }]) {
+  test(`LIVE-UI headings, bold and numbered references that open the material (${size.width}px)`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await signedInAs(page);
+    const cite = { doc_id: 'd1', doc_title: 'Acme Bakery: delivery fees without losing customers', section: 'Pricing' };
+    const done = { ...body, followups: [], text: 'Both protect margin.\n\n### Acme Bakery\n- **Delivery fee:** added a small fee.', marked: 'Both protect margin.\n\n### Acme Bakery\n- **Delivery fee:** added a small fee. [S1]', citations: [cite] };
+    await page.route('**/api/ask', (route) => route.fulfill({ json: done }));
+    await page.route('**/api/db', (route) => { // opening a material asks for the whole document
+      const sent = route.request().postDataJSON() || {};
+      return sent.op === 'document' ? route.fulfill({ json: { doc: library().docs.find((d) => d.id === sent.id) } }) : route.fallback();
+    });
+    await page.goto('/');
+    await page.locator('.yyc-doc').first().waitFor({ timeout: 15_000 });
+    await page.locator('.yyc-nav-item:visible, .yyc-botnav-item:visible').filter({ hasText: 'Ask the Brain' }).first().click();
+    await page.getByPlaceholder(/Ask anything/).fill('compare delivery fees');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    await expect(page.locator('.yyc-md-h')).toHaveText('Acme Bakery');
+    await expect(page.locator('.yyc-md strong')).toHaveText('Delivery fee:');
+    await page.getByRole('button', { name: /^Sources/ }).click();
+    await expect(page.locator('.yyc-cite-n')).toHaveText('1');
+    expect((await new AxeBuilder({ page }).include('.yyc-chat-scroll').analyze()).violations).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole('button', { name: /^Source 1: Acme Bakery/ }).click();
+    await expect(page.locator('.yyc-preview-head')).toContainText('Acme Bakery');
+  });
 }

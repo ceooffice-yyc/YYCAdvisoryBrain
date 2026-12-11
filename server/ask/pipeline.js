@@ -18,7 +18,7 @@
 //   onStep?:  ({ id, state: 'start' | 'done', ms?, info? })   progress for the chat screen (server/ask/steps.js)
 // }
 
-import { isSmallTalk, smallTalkReply, analyzeQuestion, searchHints } from './router.js';
+import { isSmallTalk, smallTalkReply, analyzeQuestion, searchHints, detectLever } from './router.js';
 import { rankRecords, buildContext } from './context.js';
 import { buildAnswerPrompt } from './prompt.js';
 import { finalizeAnswer } from './postprocess.js';
@@ -113,6 +113,7 @@ export async function runAsk(input, deps) {
   const ranked = rankRecords({
     question: asked, keywordText, records, titleOf: (id) => docs.get(id) && docs.get(id).title,
     limit: isList ? analysis.count : 6, lever: isList ? analysis.lever : null, diverse: isList, focusIds: taggedIds,
+    topic: analysis.lever || detectLever(analysis.standalone), // what a comparison is about
   });
 
   const found = [...new Set(chunks.map((c) => c.doc_id))].map((id) => docs.get(id).title);
@@ -127,7 +128,7 @@ export async function runAsk(input, deps) {
   if (!chunks.length && !ranked.length) return { ...empty, ...base, kind: 'answer', answerable: false, text: '', steps: steps.done, trace: { ms: { analysis: t1 - t0, retrieve: t2 - t1, answer: 0, total: now() - t0 } } };
 
   steps.start('write');
-  const context = buildContext({ chunks, docs, records: ranked });
+  const context = buildContext({ chunks, docs, records: ranked, focusIds: taggedIds });
   const prompt = buildAnswerPrompt({ question: more ? `${asked} (give other examples: the ones from other materials were already given)` : question, history, sourcesBlock: context.sourcesBlock, recordsBlock: context.recordsBlock, intent: analysis.intent, count: analysis.count, about });
   const raw = await deps.llm.json(prompt, { maxTokens: 2000, retries: 1, expectedOutput: 900, ...(deps.onDraft ? { onContent: draftSender(deps.onDraft) } : {}) });
   const t3 = now();

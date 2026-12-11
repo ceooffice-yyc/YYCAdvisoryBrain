@@ -34,6 +34,8 @@
     {"id":"real-2","type":"answer","q":"what cobild did?","docs":["Cobild (Construction)","Cobild (Power of a Day)"]},
     {"id":"real-3","type":"answer","q":"What did the National Skin Care do?","docs":["National Skin Cancer Clinics (Healthcare / Paul Elmslie)"],"note":"the title says \"Skin Cancer Clinics\": the person uses a shorter name"},
     {"id":"real-4","type":"answer","q":"Give me inventory days from Build A Bear and AP days in FIGS","tags":["Build A Bear","FIGS"],"docs":["Build A Bear","FIGS"],"minDocs":2},
+    {"id":"cmp-1","type":"answer","q":"Compare the talent strategy of Catalina Crunch, Gymshark and Bobbie","tags":["Catalina Crunch","Gymshark","Bobbie"],"docs":["Catalina Crunch","Gymshark","Bobbie"],"minDocs":3},
+    {"id":"cmp-2","type":"answer","q":"Compare the pricing strategies of YETI and Sweetwater","tags":["YETI","Sweetwater"],"docs":["YETI","Sweetwater"],"minDocs":2},
     {"id":"real-5","type":"partial","q":"give me both AP days and AR days for FIGS","tags":["FIGS"],"docs":["FIGS"],"note":"there is no AR days record for FIGS: must say so"},
     {"id":"real-6","type":"refuse","q":"What is inside the Alan Miltz?"},
     {"id":"real-7","type":"refuse","q":"What is CIMB bank"},

@@ -419,6 +419,9 @@ export function GlobalStyles() {
       .yyc-web-n { font-weight: 700; font-variant-numeric: tabular-nums; }
       .yyc-web-domain { color: ${P.sub}; }
       .yyc-wtag { display: inline-flex; align-items: center; justify-content: center; min-width: 17px; height: 17px; margin-left: 3px; padding: 0 4px; border-radius: 6px; background: ${P.goldSoft}; color: ${P.goldText}; font-size: 10.5px; font-weight: 700; line-height: 1; text-decoration: none; vertical-align: 1px; }
+      .yyc-stag { position: relative; border: none; font-family: inherit; cursor: pointer; }
+      .yyc-stag::after { content: ""; position: absolute; inset: -7px -3px; } /* easier to tap */
+      .yyc-cite-n { font-size: 10.5px; font-weight: 800; color: ${P.goldText}; }
       .yyc-send .yyc-send-icon { display: none; }
       .yyc-chat-input { flex: 1; border: 1px solid ${P.lineDark}; background: ${P.paper}; padding: 12px 16px; border-radius: 12px; font-size: 13.5px; font-family: inherit; color: ${P.ink}; outline: none; }
       .yyc-chat-input:focus { border-color: ${P.crimsonText}; background: ${P.card}; box-shadow: ${P.focus}; }
@@ -519,6 +522,8 @@ export function GlobalStyles() {
       .yyc-src-counts { font-weight: 500; }
       .yyc-src-total { display: none; font-weight: 700; font-variant-numeric: tabular-nums; }
       .yyc-cite-text { max-width: min(260px, 70vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* long titles are cut by the browser, so the spoken name and the visible text are the same */
+      .yyc-src-panel .yyc-cite-btn { max-width: 100%; }
+      .yyc-src-panel .yyc-cite-text { min-width: 0; }
       .yyc-src-chev { display: inline-flex; transition: transform .15s; }
       .yyc-src-btn[aria-expanded="true"] .yyc-src-chev { transform: rotate(180deg); }
       .yyc-src-group + .yyc-src-group { margin-top: 12px; padding-top: 10px; border-top: 1px dashed ${P.lineDark}; }

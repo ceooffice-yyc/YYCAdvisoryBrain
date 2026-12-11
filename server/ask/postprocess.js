@@ -66,9 +66,12 @@ export function finalizeAnswer({ raw, context, question, keywordText = '', docs,
   // 2. read the tags line by line; link untagged bullets to a record by wording
   const cited = []; // in order of first appearance: { kind: 'record' | 'passage', item }
   const seen = new Set();
-  const take = (kind, tag, item) => { const key = `${kind}:${tag}`; if (!seen.has(key)) { seen.add(key); cited.push({ kind, item }); } };
+  const byTag = new Map(); // 'R2' or 'C1' -> what it points to
+  const take = (kind, tag, item) => { byTag.set(tag, { kind, item }); const key = `${kind}:${tag}`; if (!seen.has(key)) { seen.add(key); cited.push({ kind, item }); } };
+  const guessed = new Map(); // line number -> the record its wording was matched to
   const takenRecords = new Set();
-  const lines = text.split('\n').map((line) => {
+  const tagged = text.split('\n');
+  const lines = tagged.map((line, row) => {
     const found = [...line.matchAll(TAG)].map((m) => ({ kind: m[1].toUpperCase(), tag: `${m[1].toUpperCase()}${m[2]}` }));
     let any = false;
     for (const f of found) {
@@ -78,7 +81,7 @@ export function finalizeAnswer({ raw, context, question, keywordText = '', docs,
     const clean = line.replace(TAG, '').replace(/[ \t]+([.,;:!?])/g, '$1').replace(/[ \t]+$/g, '');
     if (!any && BULLET.test(line) && recs.length) {
       const r = matchByWording(clean, recs, takenRecords);
-      if (r) { const tag = `R${recs.indexOf(r) + 1}`; take('record', tag, r); takenRecords.add(recs.indexOf(r)); }
+      if (r) { const tag = `R${recs.indexOf(r) + 1}`; take('record', tag, r); guessed.set(row, tag); takenRecords.add(recs.indexOf(r)); }
     }
     return clean;
   });
@@ -121,7 +124,21 @@ export function finalizeAnswer({ raw, context, question, keywordText = '', docs,
   const recordSections = new Set(citations.filter((c) => c.record_id).map((c) => `${c.doc_id}:${c.section}`));
   const distinctCitations = citations.filter((c) => c.record_id || !recordSections.has(`${c.doc_id}:${c.section}`));
 
+  // the same answer with [S1], [S2]... where the tags were, numbering the references, for the screen to show as small links
+  const numberOf = (tag) => {
+    const hit = byTag.get(String(tag).toUpperCase());
+    if (!hit) return 0;
+    const { kind, item } = hit;
+    return 1 + distinctCitations.findIndex((c) => (kind === 'record' ? c.record_id === item.id : c.doc_id === item.doc_id && c.section === (item.heading || '')));
+  };
+  const mark = (n) => (n ? `[S${n}]` : '');
+  const marked = tagged.map((line, row) => {
+    const out = line.replace(TAG, (m, k, d) => mark(numberOf(`${k}${d}`))).replace(/[ \t]+([.,;:!?])/g, '$1').replace(/[ \t]+$/g, '')
+      .replace(/(\[S\d+\])(?:\s*\1)+/g, '$1');
+    return guessed.has(row) && numberOf(guessed.get(row)) ? `${out} ${mark(numberOf(guessed.get(row)))}` : out;
+  }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+
   // 4. numbers in the answer that appear nowhere in what the AI was given
   const sourceText = `${context.sourcesBlock}\n${context.recordsBlock}`;
-  return { answerable: true, text, citations: distinctCitations, evidence: evidence.slice(0, 10), closest: null, unsupportedFigures: unsupportedFigures(text, sourceText, question), uncited };
+  return { answerable: true, text, ...(/\[S\d+\]/.test(marked) ? { marked } : {}), citations: distinctCitations, evidence: evidence.slice(0, 10), closest: null, unsupportedFigures: unsupportedFigures(text, sourceText, question), uncited };
 }

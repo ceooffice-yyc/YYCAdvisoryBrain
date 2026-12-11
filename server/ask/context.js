@@ -9,7 +9,7 @@ const RECORDS_BUDGET = 4500;          // of which at most this much for lever re
 const trimTo = (s, n) => (String(s || '').length > n ? `${String(s).slice(0, n - 1).trimEnd()}…` : String(s || ''));
 
 /* Lever records most related to the question. They are short, curated claims, so a few of them carry a lot of signal. */
-export function rankRecords({ question, keywordText, records, titleOf, limit, lever = null, diverse = false, focusIds = [] }) {
+export function rankRecords({ question, keywordText, records, titleOf, limit, lever = null, diverse = false, focusIds = [], topic = null }) {
   let pool = (records || []).filter((r) => titleOf(r.doc_id));
   // "10 volume strategies" asks for records of ONE lever: only those, even if some do not use the word in their text
   const inLever = lever ? pool.filter((r) => r.lever === lever) : [];
@@ -20,7 +20,8 @@ export function rankRecords({ question, keywordText, records, titleOf, limit, le
     ranked = [...ranked, ...pool.filter((r) => !have.has(r.id)).map((item) => ({ item, score: 0.0001 }))];
   }
   // the documents the person is asking about come first, all of them; the rules below only shape what fills the remaining places
-  const focus = ranked.filter((x) => focusIds.includes(x.item.doc_id));
+  let focus = ranked.filter((x) => focusIds.includes(x.item.doc_id));
+  if (focusIds.length > 1) focus = takeTurns({ focusIds, pool, ranked: focus, topic });
   ranked = ranked.filter((x) => !focusIds.includes(x.item.doc_id));
   if (diverse) { // a list should show different companies: at most 2 per document first, then fill up
     const perDoc = new Map();
@@ -35,6 +36,18 @@ export function rankRecords({ question, keywordText, records, titleOf, limit, le
   return [...focus, ...ranked].slice(0, limit).map(({ item, score }) => ({ ...item, _score: score }));
 }
 
+/* Comparing several materials: each takes a turn, so none is crowded out. A material's records on the topic asked about come first,
+   including ones that do not use the words of the question. */
+function takeTurns({ focusIds, pool, ranked, topic }) {
+  const score = new Map(ranked.map((x) => [x.item, x.score]));
+  const queues = focusIds.map((id) => pool.filter((r) => r.doc_id === id)
+    .map((item) => ({ item, score: score.get(item) || 0.0001 }))
+    .sort((a, b) => (b.item.lever === topic) - (a.item.lever === topic) || b.score - a.score));
+  const out = [];
+  for (let k = 0; queues.some((q) => k < q.length); k++) queues.forEach((q) => { if (q[k]) out.push(q[k]); });
+  return out;
+}
+
 const impactText = (r) => {
   const t = String(r.impact || r.quote || '').replace(/^\s*(actual\s+impacts?|impact|results?)\s*[:：-]\s*/i, '').trim();
   return t && t.toUpperCase() !== 'N/A' ? t : '';
@@ -42,7 +55,7 @@ const impactText = (r) => {
 
 /* chunks: [{doc_id,pos,heading,text,score}] best first.  docs: Map id -> {title,doc_type,industry,sections}.  records: ranked lever records.
    -> { sourcesBlock, recordsBlock, chunkTags: Map('C1' -> chunk), recordTags: Map('R1' -> record), usedChunks, usedRecords } */
-export function buildContext({ chunks, docs, records, budget = CONTEXT_BUDGET }) {
+export function buildContext({ chunks, docs, records, budget = CONTEXT_BUDGET, focusIds = [] }) {
   const recordTags = new Map();
   let recordsBlock = '';
   for (const r of records || []) {
@@ -61,17 +74,35 @@ export function buildContext({ chunks, docs, records, budget = CONTEXT_BUDGET })
   let room = budget - recordsBlock.length;
   const chunkTags = new Map();
   const blocks = [];
-  for (const [docId, list] of byDoc) {
+  // comparing: the materials asked about go first and split the room, what one does not use passing to the next
+  const compared = focusIds.filter((id) => byDoc.has(id) && docs.get(id));
+  const shared = compared.length > 1;
+  const order = shared ? [...compared, ...[...byDoc.keys()].filter((id) => !compared.includes(id))] : [...byDoc.keys()];
+  let waiting = shared ? compared.length : 0;
+  for (const docId of order) {
+    const list = byDoc.get(docId);
     const meta = docs.get(docId);
     if (!meta) continue;
-    const sections = (meta.sections || []).slice(0, 6).map((s) => `  - ${s.heading}: ${trimTo(s.summary_en, 160)}`).join('\n');
+    const allowed = waiting > 0 ? Math.floor(room / waiting--) : room;
+    const sections = (meta.sections || []).slice(0, !shared ? 6 : compared.length > 2 ? 0 : 3).map((s) => `  - ${s.heading}: ${trimTo(s.summary_en, 160)}`).join('\n');
     const header = `### SOURCE: ${meta.title} (${meta.doc_type || 'document'}${meta.industry ? `, ${meta.industry}` : ''})${sections ? `\nSections:\n${sections}` : ''}`;
     const lines = [];
     let cost = header.length + 8;
-    for (const c of [...list].sort((a, b) => a.pos - b.pos)) {
+    // when the room is shared the best passages are picked first; either way they are read in document order
+    let usable = list;
+    if (shared) {
+      let size = cost;
+      usable = [...list].sort((a, b) => b.score - a.score).filter((c) => {
+        const next = size + String(c.text).length + String(c.heading || 'n/a').length + 20;
+        if (next > allowed) return false;
+        size = next;
+        return true;
+      });
+    }
+    for (const c of [...usable].sort((a, b) => a.pos - b.pos)) {
       const tag = `C${chunkTags.size + lines.length + 1}`;
       const line = `[${tag}] (section: ${c.heading || 'n/a'}) ${c.text}`;
-      if (cost + line.length + 1 > room) break;
+      if (cost + line.length + 1 > allowed) break;
       lines.push({ tag, line, chunk: c });
       cost += line.length + 1;
     }

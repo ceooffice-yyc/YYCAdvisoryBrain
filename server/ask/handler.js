@@ -43,7 +43,7 @@ export function clientResult(r, rec = {}, web = null) {
     logId: rec.logId || null,
     gapLogged: !!rec.gapLogged,
     kind: r.kind, answerable: r.answerable, text: r.text,
-    citations: r.citations, evidence: r.evidence, closest: r.closest, retrieved: r.retrieved,
+    ...(r.marked ? { marked: r.marked } : {}), citations: r.citations, evidence: r.evidence, closest: r.closest, retrieved: r.retrieved,
     unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, notes: r.notes,
     ...(r.steps && r.steps.length ? { steps: r.steps } : {}),
     ...(r.named && r.named.length ? { named: r.named } : {}),

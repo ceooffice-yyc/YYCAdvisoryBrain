@@ -20,7 +20,16 @@ export function partialAnswer(content) {
     } else out += ESCAPES[next] ?? next;
   }
   // the source tags ([C2], [R3]) are not for the reader, including one that is only half written
-  return out.replace(/ ?\[[CR]\d{1,2}\]/gi, '').replace(/ ?\[(?:[CR]\d{0,2})?$/i, '');
+  return closeMarks(out.replace(/ ?\[[CR]\d{1,2}\]/gi, '').replace(/ ?\[(?:[CR]\d{0,2})?$/i, ''));
+}
+
+/* bold or a heading that is only half written must not show its ** or ### */
+function closeMarks(text) {
+  const s = text.replace(/(^|\n)#{1,4} ?$/, '$1').replace(/(^|[^*])\*$/, '$1');
+  const at = s.lastIndexOf('\n') + 1;
+  const line = s.slice(at);
+  const open = line.lastIndexOf('**');
+  return line.split('**').length % 2 === 0 ? s.slice(0, at) + line.slice(0, open) + line.slice(open + 2) : s;
 }
 
 /* -> onContent(reply so far) that tells `onDraft` only what changed: { at, add } = keep the first `at` characters, then add this */

@@ -3,9 +3,16 @@
 
 import { memo } from "react";
 /* [W3] becomes a small numbered link to online source 3. A tag with no matching source, or a link that is not http(s), is dropped, never shown as a dead number. */
-function renderInline(s, keyBase, sources) {
-  return String(s).split(/(\*\*[^*]+\*\*|\s?\[W\d+\])/g).map((p, i) => {
-    if (/^\*\*[^*]+\*\*$/.test(p)) return <strong key={keyBase + i}>{p.slice(2, -2)}</strong>;
+function renderInline(s, keyBase, sources, cites, onCite) {
+  return String(s).split(/(\*\*[^*]+\*\*|\s?\[W\d+\]|\s?\[S\d+\])/g).map((p, i) => {
+    if (/^\*\*[^*]+\*\*$/.test(p)) return <strong key={keyBase + i}>{renderInline(p.slice(2, -2), `${keyBase}${i}-`, sources, cites, onCite)}</strong>;
+    const own = /^\s?\[S(\d+)\]$/.exec(p); // [S2]: a small link to reference 2 in the library
+    if (own) {
+      const c = cites?.[Number(own[1]) - 1];
+      if (!c || !onCite) return null;
+      const where = `${c.doc_title}${c.section ? `, ${c.section}` : ""}`;
+      return <button key={keyBase + i} type="button" className="yyc-wtag yyc-stag" title={where} aria-label={`Source ${own[1]}: ${where}`} onClick={() => onCite(c.doc_id, c.section, c.record_id)}>{own[1]}</button>;
+    }
     const tag = /^\s?\[W(\d+)\]$/.exec(p);
     if (!tag) return p;
     const src = (sources || []).find((x) => x.n === Number(tag[1]));
@@ -17,7 +24,7 @@ function renderInline(s, keyBase, sources) {
 }
 
 // memo: an answer that has not changed is not worked out again when something else on the screen does
-export const MarkdownLite = memo(function MarkdownLite({ text, sources }) {
+export const MarkdownLite = memo(function MarkdownLite({ text, sources, cites, onCite }) {
   const blocks = [];
   let list = null;
   const flush = () => { if (list) { blocks.push(list); list = null; } };
@@ -42,10 +49,10 @@ export const MarkdownLite = memo(function MarkdownLite({ text, sources }) {
       {blocks.map((bl, i) => {
         if (bl.type === "ul" || bl.type === "ol") {
           const Tag = bl.type;
-          return <Tag key={i} start={bl.type === "ol" ? bl.start : undefined}>{bl.items.map((it, j) => <li key={j}>{renderInline(it, `${i}-${j}-`, sources)}</li>)}</Tag>;
+          return <Tag key={i} start={bl.type === "ol" ? bl.start : undefined}>{bl.items.map((it, j) => <li key={j}>{renderInline(it, `${i}-${j}-`, sources, cites, onCite)}</li>)}</Tag>;
         }
-        if (bl.type === "h") return <div key={i} className="yyc-md-h">{renderInline(bl.text, `${i}-`, sources)}</div>;
-        return <p key={i}>{renderInline(bl.text, `${i}-`, sources)}</p>;
+        if (bl.type === "h") return <div key={i} className="yyc-md-h">{renderInline(bl.text, `${i}-`, sources, cites, onCite)}</div>;
+        return <p key={i}>{renderInline(bl.text, `${i}-`, sources, cites, onCite)}</p>;
       })}
     </div>
   );

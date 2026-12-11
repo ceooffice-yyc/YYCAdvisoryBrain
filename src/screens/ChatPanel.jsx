@@ -260,7 +260,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
         setMsgs((m) => [...m, { role: "ai", refused: true, text: t.refused, closest: r.closest, retrieved: r.retrieved, logId: r.logId, web: r.web, ...run.made(r) }]);
         if (!r.gapLogged) await window.db.gapAdd(question); // on the hosted site the server has already put it on the Gap list
       } else {
-        setMsgs((m) => [...m, { role: "ai", text: r.text, citations: r.citations, evidence: r.evidence, retrieved: r.retrieved, unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, logId: r.logId, greeting: r.kind === "greeting" || r.kind === "library", followups: r.followups, web: r.web, ...run.made(r) }]);
+        setMsgs((m) => [...m, { role: "ai", text: r.text, marked: r.marked, citations: r.citations, evidence: r.evidence, retrieved: r.retrieved, unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, logId: r.logId, greeting: r.kind === "greeting" || r.kind === "library", followups: r.followups, web: r.web, ...run.made(r) }]);
       }
     } catch (e) {
       if (!signal.aborted) { const kept = partial(); setMsgs((m) => [...m, ...kept, { role: "ai", refused: true, failed: true, text: describeAskError(e, t) }]); }
@@ -297,7 +297,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
     const run = follow(signal);
     try {
       const r = await abortable(window.db.ask({ question, history: [], causes, issue }, run.onStep, undefined, signal), signal);
-      setMsgs((ms) => [...ms, { role: "ai", text: r.text, citations: r.citations, evidence: r.evidence, retrieved: r.retrieved, unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, logId: r.logId, ...run.made(r) }]);
+      setMsgs((ms) => [...ms, { role: "ai", text: r.text, marked: r.marked, citations: r.citations, evidence: r.evidence, retrieved: r.retrieved, unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, logId: r.logId, ...run.made(r) }]);
     } catch (e) {
       if (signal.reason !== "clear") { const kept = signal.aborted ? stoppedReply() : [{ role: "ai", refused: true, text: describeAskError(e, t) }]; setMsgs((ms) => [...ms, ...kept]); }
     }
@@ -377,7 +377,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
                 <div style={{ maxWidth: "82%", textAlign: m.role === "user" ? "right" : undefined }}>
                   {(m.role === "user" || m.refused || m.text) && (
                   <div className={`yyc-bubble ${m.role === "user" ? "is-user" : m.refused ? "is-refused" : "is-ai"}`}>
-                    {m.role === "ai" && !m.refused ? <MarkdownLite text={m.text} /> : m.text}
+                    {m.role === "ai" && !m.refused ? <MarkdownLite text={m.marked || m.text} cites={m.citations} onCite={openPreview} /> : m.text}
                     {m.refused && m.closest && (
                       <div style={{ marginTop: 8, paddingTop: 8, borderTop: `1px dashed ${P.lineDark}`, fontStyle: "normal", fontSize: 12.5 }}>
                         <b>{t.closestMatch}:</b>{" "}

@@ -1,8 +1,10 @@
 /* global process */
 // Measures how well Ask the Brain does on the golden questions in eval/golden.json. Run it after every change to search or prompts.
 //
-//   npm run eval -- --from-db                                 reads your real library (read only, no AI): does SEARCH put the right documents on top?
-//   npm run eval -- --library path/to/backup.json            the same from a backup file, with no network at all
+//   npm run eval -- --from-db                                 reads your real library (read only, no answer AI) and searches it as the website does
+//                                                            (keyword + meaning): does SEARCH put the right documents on top?
+//   npm run eval -- --library path/to/backup.json            from a backup file, with no network at all: a simpler keyword-only search, so a
+//                                                            miss here is not proof that the website misses it
 //   npm run eval -- --library backup.json --live             also runs the whole pipeline with the AI (uses your Groq keys from .env)
 //   npm run eval -- --library backup.json --live --hosted   live, but search through your real Supabase index (keyword + meaning) as the website does
 //   options:  --only own-1,list-1     run just these ids        --report out.json   where to write the live report
@@ -48,6 +50,11 @@ const titleOf = (id) => (index.find((d) => d.id === id) || {}).title;
 const only = opt('--only') ? new Set(opt('--only').split(',')) : null;
 const questions = golden.questions.filter((q) => !only || only.has(q.id));
 const retriever = makeLocalRetriever(async () => docs);
+// with the real library, search it the way the website does (meaning search needs GEMINI_API_KEY; one small call per question)
+const siteSearch = fromDb ? (await import('../server/ask/serverDeps.js')).makeServerDeps((await import('../server/db.js')).getClient(process.env), process.env, null).retrieve : null;
+const search = siteSearch || retriever.retrieve;
+const modes = new Map(); // how the questions were really searched: a fallback must not pass unnoticed
+const MODES = { hybrid: 'keyword + meaning (as the website)', keyword: 'the website index, keywords only: meaning search did not work', browser: 'simple keyword search in memory' };
 
 const pad = (s, n) => String(s).padEnd(n).slice(0, n);
 const pct = (x) => `${Math.round(100 * x)}%`;
@@ -58,7 +65,8 @@ async function searchRun(q) {
   const a = heuristicAnalysis(q.q);
   const hints = searchHints(a, q.q);
   const tagged = (q.tags || []).map(idOf).filter(Boolean);
-  const r = await retriever.retrieve({ question: q.q, keywords: hints, taggedIds: tagged.length ? tagged : findNames(q.q, index, records).map((d) => d.id) }); // names are recognised as the app does
+  const r = await search({ question: q.q, standalone: q.q, keywords: hints, taggedIds: tagged.length ? tagged : findNames(q.q, index, records).map((d) => d.id) }); // names are recognised as the app does
+  modes.set(r.mode, (modes.get(r.mode) || 0) + 1);
   const rankedDocs = [];
   [...r.chunks].sort((x, y) => y.score - x.score).forEach((c) => { const t = titleOf(c.doc_id); if (t && !rankedDocs.includes(t)) rankedDocs.push(t); });
   return { rankedDocs, chunks: [...r.chunks].sort((x, y) => y.score - x.score), a, hints };
@@ -111,6 +119,7 @@ for (const q of questions) {
 }
 
 console.log(`\nSearch quality (${live ? 'offline part' : 'offline'}), ${docs.length} documents, ${records.length} lever records\n`);
+console.log(`Searched with: ${[...modes].map(([m, n]) => `${MODES[m] || m} (${n} question${n > 1 ? 's' : ''})`).join(', ')}\n`);
 for (const r of results) console.log(`${r.pass === undefined ? ' -  ' : r.pass ? 'PASS' : r.known ? 'KNWN' : 'FAIL'}  ${pad(r.id, 9)} ${pad(r.type, 7)} ${pad(r.q, 58)} ${r.detail}`);
 
 const scored = results.filter((r) => r.docHitAt6 !== undefined && !r.known); // known gaps are shown but do not count against the thresholds
