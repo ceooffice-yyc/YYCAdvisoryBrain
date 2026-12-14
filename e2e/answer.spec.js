@@ -72,3 +72,52 @@ for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 667 }]) 
     await expect(page.locator('.yyc-preview-head')).toContainText('Acme Bakery');
   });
 }
+
+/* the preview card of a reference: on every width it is fully on screen, on top, and clear of the phone's bottom menu */
+const SIZES = [[320, 568, true], [375, 667, true], [412, 915, true], [768, 1024, true], [667, 375, true], [1280, 800, false], [1920, 1080, false], [1024, 600, false]];
+for (const [width, height, touch] of SIZES) {
+  test.describe(`preview card ${width}x${height}${touch ? ' touch' : ''}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch });
+    test(`LIVE-UI a reference shows its card, then opens the material (${width}x${height})`, async ({ page }) => {
+      await signedInAs(page);
+      const cite = { doc_id: 'd1', doc_title: 'Acme Bakery: delivery fees without losing customers', section: 'Pricing' };
+      const marked = `${'The bakery kept its menu prices. '.repeat(12)}[S1]`;
+      const done = { ...body, followups: [], text: 'x', marked, citations: [cite], evidence: [{ ...cite, passage: 'The bakery added a small delivery fee and kept its menu prices unchanged. '.repeat(3), relevance: 80 }] };
+      await page.route('**/api/ask', (route) => route.fulfill({ json: done }));
+      await page.route('**/api/db', (route) => {
+        const sent = route.request().postDataJSON() || {};
+        return sent.op === 'document' ? route.fulfill({ json: { doc: library().docs.find((d) => d.id === sent.id) } }) : route.fallback();
+      });
+      await page.goto('/');
+      await page.locator('.yyc-doc').first().waitFor({ timeout: 15_000 });
+      await page.locator('.yyc-nav-item:visible, .yyc-botnav-item:visible').filter({ hasText: 'Ask the Brain' }).first().click();
+      await page.getByPlaceholder(/Ask anything/).fill('delivery fees?');
+      await page.getByRole('button', { name: 'Ask', exact: true }).click();
+      const number = page.getByRole('button', { name: /^Source 1:/ });
+      await number.scrollIntoViewIfNeeded();
+      const card = page.locator('.yyc-peek');
+      const check = async () => {
+        await expect(card).toBeVisible();
+        await expect(card).toContainText('delivery fee');
+        const seen = await card.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const nav = document.querySelector('.yyc-botnav');
+          const floor = nav && nav.offsetHeight ? nav.getBoundingClientRect().top : window.innerHeight;
+          const top = document.elementFromPoint(r.x + r.width / 2, r.y + 6);
+          return { inside: r.left >= 0 && r.top >= 0 && r.right <= document.documentElement.clientWidth && r.bottom <= floor, onTop: el.contains(top) };
+        });
+        expect(seen).toEqual({ inside: true, onTop: true });
+      };
+      if (touch) await number.tap(); else await number.hover();
+      await check();
+      await expect(page.locator('.yyc-preview-head')).toHaveCount(0); // only the card so far
+      expect((await new AxeBuilder({ page }).include('.yyc-peek').analyze()).violations).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(card).toHaveCount(0);
+      if (touch) { await number.tap(); await check(); await card.getByRole('button', { name: 'Open document' }).tap(); }
+      else await number.click();
+      await expect(page.locator('.yyc-preview-head')).toContainText('Acme Bakery');
+      await expect(card).toHaveCount(0);
+    });
+  });
+}

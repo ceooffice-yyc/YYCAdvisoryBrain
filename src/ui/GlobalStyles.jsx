@@ -422,6 +422,14 @@ export function GlobalStyles() {
       .yyc-stag { position: relative; border: none; font-family: inherit; cursor: pointer; }
       .yyc-stag::after { content: ""; position: absolute; inset: -7px -3px; } /* easier to tap */
       .yyc-cite-n { font-size: 10.5px; font-weight: 800; color: ${P.goldText}; }
+      /* preview card of a reference: above the page, header, bottom menu and Stop (40); below pop-ups (55) and messages (70) */
+      .yyc-peek { position: fixed; left: 0; top: 0; visibility: hidden; z-index: 50; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: 11px 13px; background: ${P.card}; color: ${P.ink}; border: 1px solid ${P.lineDark}; border-radius: 12px; box-shadow: ${P.s3}; text-align: left; overflow-wrap: anywhere; }
+      .yyc-peek-title { font-size: 12.5px; font-weight: 750; color: ${P.maroonText}; line-height: 1.4; }
+      .yyc-peek-section { font-size: 11.5px; color: ${P.sub}; margin-top: 1px; }
+      .yyc-peek-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: ${P.sub}; margin-top: 8px; }
+      .yyc-peek-text { font-size: 12.5px; line-height: 1.55; margin-top: 3px; }
+      .yyc-peek-open { margin-top: 9px; min-height: 32px; padding: 5px 12px; font-family: inherit; font-size: 12px; font-weight: 700; color: ${P.maroonText}; background: ${P.goldSoft}; border: 1px solid ${P.lineDark}; border-radius: 8px; cursor: pointer; }
+      @media (pointer: coarse) { .yyc-peek-open { min-height: 44px; width: 100%; } }
       .yyc-send .yyc-send-icon { display: none; }
       .yyc-chat-input { flex: 1; border: 1px solid ${P.lineDark}; background: ${P.paper}; padding: 12px 16px; border-radius: 12px; font-size: 13.5px; font-family: inherit; color: ${P.ink}; outline: none; }
       .yyc-chat-input:focus { border-color: ${P.crimsonText}; background: ${P.card}; box-shadow: ${P.focus}; }

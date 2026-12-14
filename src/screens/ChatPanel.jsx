@@ -377,7 +377,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
                 <div style={{ maxWidth: "82%", textAlign: m.role === "user" ? "right" : undefined }}>
                   {(m.role === "user" || m.refused || m.text) && (
                   <div className={`yyc-bubble ${m.role === "user" ? "is-user" : m.refused ? "is-refused" : "is-ai"}`}>
-                    {m.role === "ai" && !m.refused ? <MarkdownLite text={m.marked || m.text} cites={m.citations} onCite={openPreview} /> : m.text}
+                    {m.role === "ai" && !m.refused ? <MarkdownLite text={m.marked || m.text} cites={m.citations} evidence={m.evidence} onCite={openPreview} /> : m.text}
                     {m.refused && m.closest && (
                       <div style={{ marginTop: 8, paddingTop: 8, borderTop: `1px dashed ${P.lineDark}`, fontStyle: "normal", fontSize: 12.5 }}>
                         <b>{t.closestMatch}:</b>{" "}

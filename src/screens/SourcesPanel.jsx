@@ -4,6 +4,7 @@
 import { P } from "../theme.js";
 import { citationLabel } from "../lib/levers.js";
 import { Icon } from "../ui/Icon.jsx";
+import { CiteLink } from "../ui/CiteLink.jsx";
 
 const safeHref = (u) => (/^https?:\/\//i.test(String(u || "")) ? u : undefined);
 
@@ -22,10 +23,10 @@ export function SourcesPanel({ id, m, t, openPreview }) {
             {lib.map((c, j) => {
               const label = citationLabel(c);
               return (
-                <button key={j} type="button" className="yyc-cite-btn" title={label.full} onClick={() => openPreview(c.doc_id, c.section, c.record_id)}>
+                <CiteLink key={j} cite={c} evidence={evidence} onOpen={openPreview} className="yyc-cite-btn">
                   {m.marked ? <span className="yyc-cite-n">{j + 1}</span> : <Icon name="file" size={11} />}
                   <span className="yyc-cite-text">{label.full}</span>
-                </button>
+                </CiteLink>
               );
             })}
           </div>
