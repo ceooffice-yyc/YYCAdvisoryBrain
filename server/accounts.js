@@ -25,7 +25,7 @@ const list = (v) => String(v || '').split(/[\s,;]+/).map((x) => x.trim().toLower
 export const normEmail = (v) => String(v || '').trim().toLowerCase();
 export const validEmail = (e) => e.length <= 254 && /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e);
 export const domainAllowed = (email, env = process.env) => { const d = list(env.ALLOWED_EMAIL_DOMAINS); return !d.length || d.includes(email.split('@')[1] || ''); };
-const ROLES = ['viewer', 'admin'];
+const ROLES = ['viewer', 'editor', 'admin']; // editor: builds the library (materials, lever categories, Gap Log) but cannot manage people or backups
 export const emailOn = (env = process.env) => String(env.EMAIL_INVITES || '').trim().toLowerCase() === 'on';
 const NO_EMAIL = 'Email links are switched off (EMAIL_INVITES is not on). Create the account with a temporary password instead.';
 const must = (res, what) => { if (res.error) throw fail(502, `${what} failed: ${res.error.message || res.error}`); return res.data; };
@@ -76,7 +76,7 @@ export async function listUsers(sb, env = process.env, now = Date.now()) {
     const fromEnv = admins.has(email);
     return {
       id: u.id, email,
-      role: fromEnv || (u.app_metadata && u.app_metadata.role === 'admin') ? 'admin' : 'viewer',
+      role: fromEnv || (u.app_metadata && u.app_metadata.role === 'admin') ? 'admin' : (u.app_metadata && u.app_metadata.role === 'editor' ? 'editor' : 'viewer'),
       roleLocked: fromEnv, // set in server settings: cannot be changed here
       disabled: isBanned(u, now),
       accepted: !!(u.email_confirmed_at || u.confirmed_at), // false = invited, link not opened yet
@@ -95,12 +95,12 @@ async function findUser(sb, id) {
 
 const cleanName = (n) => String(n == null ? '' : n).trim().replace(/\s+/g, ' ').slice(0, 120);
 
-/* Sends an invite email. role: 'viewer' | 'admin'. name: optional, kept on the account. */
+/* Sends an invite email. role: 'viewer' | 'editor' | 'admin'. name: optional, kept on the account. */
 export async function inviteUser(sb, env, actor, { email, role = 'viewer', name = '' }, headers = {}) {
   if (!emailOn(env)) throw fail(400, NO_EMAIL);
   const to = normEmail(email);
   if (!validEmail(to)) throw fail(400, 'Enter a valid email address.');
-  if (!ROLES.includes(role)) throw fail(400, 'Choose viewer or admin.');
+  if (!ROLES.includes(role)) throw fail(400, 'Choose viewer, editor or admin.');
   if (!domainAllowed(to, env)) throw fail(400, 'That email address is not at a domain allowed to use the library.');
   if ((await listUsers(sb, env)).some((u) => u.email === to)) throw fail(409, 'That person already has an account.');
   const nm = cleanName(name);
@@ -110,7 +110,7 @@ export async function inviteUser(sb, env, actor, { email, role = 'viewer', name 
     if (error.status === 429 || /rate limit/i.test(error.message)) throw fail(429, 'The email service is limited right now. Set up company email (SMTP) in Supabase, or try again later.');
     throw fail(502, `The invite could not be sent: ${error.message}`);
   }
-  if (role === 'admin' && data && data.user) must(await sb.auth.admin.updateUserById(data.user.id, { app_metadata: { role: 'admin' } }), 'Setting the role');
+  if (role !== 'viewer' && data && data.user) must(await sb.auth.admin.updateUserById(data.user.id, { app_metadata: { role } }), 'Setting the role');
   await logEvent(sb, actor.email, 'invite', to, { role });
   return { email: to, role };
 }
@@ -126,13 +126,13 @@ export function makeTempPassword() {
 export async function createUser(sb, env, actor, { email, role = 'viewer', name = '' }) {
   const to = normEmail(email);
   if (!validEmail(to)) throw fail(400, 'Enter a valid email address.');
-  if (!ROLES.includes(role)) throw fail(400, 'Choose viewer or admin.');
+  if (!ROLES.includes(role)) throw fail(400, 'Choose viewer, editor or admin.');
   if (!domainAllowed(to, env)) throw fail(400, 'That email address is not at a domain allowed to use the library.');
   guardEnvAdmin(env, actor, to); // an owner's account (and its temporary password) is only ever handed to another owner
   if ((await listUsers(sb, env)).some((u) => u.email === to)) throw fail(409, 'That person already has an account.');
   const password = makeTempPassword();
   const nm = cleanName(name);
-  const { error } = await sb.auth.admin.createUser({ email: to, password, email_confirm: true, ...(nm ? { user_metadata: { full_name: nm } } : {}), app_metadata: { ...(role === 'admin' ? { role: 'admin' } : {}), must_change_password: true, must_change_since: Date.now() } });
+  const { error } = await sb.auth.admin.createUser({ email: to, password, email_confirm: true, ...(nm ? { user_metadata: { full_name: nm } } : {}), app_metadata: { ...(role !== 'viewer' ? { role } : {}), must_change_password: true, must_change_since: Date.now() } });
   if (error) {
     if (/already|registered|exists/i.test(error.message)) throw fail(409, 'That person already has an account.');
     throw fail(502, `The account could not be created: ${error.message}`);
@@ -193,12 +193,12 @@ function guardEnvAdmin(env, actor, targetEmail) {
 }
 
 export async function setRole(sb, env, actor, { id, role }) {
-  if (!ROLES.includes(role)) throw fail(400, 'Choose viewer or admin.');
+  if (!ROLES.includes(role)) throw fail(400, 'Choose viewer, editor or admin.');
   const target = await findUser(sb, id);
   const email = normEmail(target.email);
   if (target.id === actor.id) throw fail(400, 'You cannot change your own role. Ask another admin.');
   if (list(env.ADMIN_EMAILS).includes(email)) throw fail(400, 'This admin is set in the server settings (ADMIN_EMAILS). Change it there.');
-  if (role === 'viewer') {
+  if (role !== 'admin') { // an admin becoming a viewer or editor: someone must stay admin
     const left = adminSet(await listUsers(sb, env));
     left.delete(email);
     if (!left.size) throw fail(400, 'There must always be at least one admin.');
@@ -342,7 +342,7 @@ export async function decideRequest(sb, env, actor, { id, decision, role = 'view
   let activated = false;
   let existing = false;
   if (decision === 'approve') {
-    if (!ROLES.includes(role)) throw fail(400, 'Choose viewer or admin.');
+    if (!ROLES.includes(role)) throw fail(400, 'Choose viewer, editor or admin.');
     guardEnvAdmin(env, actor, to); // only an owner may approve an address that is an owner in the server settings
     // Claim the request first: if two admins press at once (or one approves while the other rejects), only one of them gets past this line.
     const claimed = must(await sb.from('access_requests').update({ status: 'approved', decided_by: actor.email, decided_at: nowIso() }).eq('id', req.id).eq('status', 'pending').select('id'), 'Saving the decision');
@@ -355,11 +355,11 @@ export async function decideRequest(sb, env, actor, { id, decision, role = 'view
         if (!domainAllowed(to, env)) throw fail(400, 'That email address is not at a domain allowed to use the library.');
         const known = (await rawUsers(sb)).find((u) => normEmail(u.email) === to);
         if (known && known.app_metadata && known.app_metadata.pending) { // an account left over from the first design (made when the person asked): switch it on
-          must(await sb.auth.admin.updateUserById(known.id, { ban_duration: 'none', app_metadata: { ...(known.app_metadata || {}), pending: false, ...(role === 'admin' ? { role: 'admin' } : {}) } }), 'Switching the account on');
+          must(await sb.auth.admin.updateUserById(known.id, { ban_duration: 'none', app_metadata: { ...(known.app_metadata || {}), pending: false, ...(role !== 'viewer' ? { role } : {}) } }), 'Switching the account on');
           activated = true;
         } else if (known) throw fail(409, 'That person already has an account.');
         else {
-          const { error } = await sb.auth.admin.createUser({ email: to, password_hash: req.password_hash, email_confirm: true, ...(cleanName(req.name) ? { user_metadata: { full_name: cleanName(req.name) } } : {}), app_metadata: role === 'admin' ? { role: 'admin' } : {} });
+          const { error } = await sb.auth.admin.createUser({ email: to, password_hash: req.password_hash, email_confirm: true, ...(cleanName(req.name) ? { user_metadata: { full_name: cleanName(req.name) } } : {}), app_metadata: role !== 'viewer' ? { role } : {} });
           if (error) { if (/already|registered|exists/i.test(error.message)) throw fail(409, 'That person already has an account.'); throw fail(502, `The account could not be created: ${error.message}`); }
           activated = true;
         }

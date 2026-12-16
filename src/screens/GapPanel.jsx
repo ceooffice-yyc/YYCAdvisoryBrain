@@ -1,4 +1,4 @@
-// The Gap Log screen (admins).
+// The Gap Log screen (editors and admins). Editors only read it; clearing it, the search index and who-asked-what are for admins.
 // Split out of src/App.jsx (PERF-02): the code is unchanged, only moved.
 import { useEffect, useState } from "react";
 import { P, S } from "../theme.js";
@@ -109,7 +109,7 @@ function IndexPanel({ t, flash }) {
   );
 }
 
-export function GapPanel({ t, flash, setConfirm }) {
+export function GapPanel({ t, flash, setConfirm, isAdmin }) {
   const [log, setLog] = useState(null);
   useEffect(() => { (async () => { try { setLog(await window.db.gapList()); } catch { setLog([]); } })(); }, []);
   const clear = () => {
@@ -129,7 +129,7 @@ export function GapPanel({ t, flash, setConfirm }) {
           <h1 className="yyc-section-title">{t.tabs.gap}</h1>
           <div className="yyc-section-sub">{t.gapIntro}</div>
         </div>
-        {shown.length > 0 && (
+        {isAdmin && shown.length > 0 && (
           <button className="yyc-btn-secondary yyc-iconify" onClick={clear} title={t.clearGap}><Icon name="trash" size={15} /> <span className="yyc-btn-label">{t.clearGap}</span></button>
         )}
       </div>
@@ -149,8 +149,8 @@ export function GapPanel({ t, flash, setConfirm }) {
           ))}
         </div>
       )}
-      {window.db?.indexStatus && <div style={{ marginTop: 34 }}><IndexPanel t={t} flash={flash} /></div>}
-      {window.db?.askLog && <AskLogPanel t={t} />}
+      {isAdmin && window.db?.indexStatus && <div style={{ marginTop: 34 }}><IndexPanel t={t} flash={flash} /></div>}
+      {isAdmin && window.db?.askLog && <AskLogPanel t={t} />}
     </div>
   );
 }

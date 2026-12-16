@@ -45,9 +45,11 @@ export default function App() {
   const [, setRoleTick] = useState(0); // bumps to redraw when the signed-in person's role changed
   const [demoteHeld, setDemoteHeld] = useState(false); // demoted while unsaved work is open: the page stays until they leave it
   const lastRoleCheck = useRef(0);
-  const [adminOn, setIsAdmin] = useState(!!(window.storage?.remote && window.storage.user?.isAdmin)); // with sign-in, admin accounts are admins as soon as they log in
-  // Admin now = the role says so, unless a demotion is being held back while unsaved work is open. An admin-only tab that is no longer allowed shows the Knowledge Base.
-  const isAdmin = adminOn && !(demoteHeld && !kbWorking);
+  const [editOn, setEditOn] = useState(!!(window.storage?.remote && (window.storage.user?.isEditor || window.storage.user?.isAdmin))); // with sign-in, editors and admins can edit as soon as they log in
+  // canEdit = an editor or an admin: the role says so, unless a demotion is being held back while unsaved work is open.
+  // isAdmin = an admin (the people, backups, search index and who-asked-what screens). Only an admin passes; an editor never does.
+  const canEdit = editOn && !(demoteHeld && !kbWorking);
+  const isAdmin = canEdit && (!window.storage?.remote || !!window.storage.user?.isAdmin);
   const [config, setConfig] = useState(null);
   const [index, setIndex] = useState([]);
   const [levers, setLevers] = useState([]);
@@ -59,7 +61,7 @@ export default function App() {
   const signedUser = window.storage?.remote ? window.storage.user : null; // { id, email, isAdmin } when the shared database is on
   const isGuest = !!(window.storage?.remote && !window.storage.user); // "continue as guest": may only browse the knowledge base and lever records
   // a tab the person may not use (an address typed or shared by someone with more access) shows the Knowledge Base instead
-  const tab = (!isAdmin && (tabRaw === "gap" || tabRaw === "users")) || (isGuest && tabRaw === "chat") ? "kb" : tabRaw;
+  const tab = (!canEdit && tabRaw === "gap") || (!isAdmin && tabRaw === "users") || (isGuest && tabRaw === "chat") ? "kb" : tabRaw;
   useEffect(() => { window.scrollTo(0, 0); }, [tab]); // a newly opened tab starts at its top, not where the last one was scrolled to
   const [toasts, setToasts] = useState([]); // up to 3, oldest first: { id, msg, kind: "ok" | "error", leaving }
   const toastTimers = useRef(new Map());
@@ -146,14 +148,17 @@ export default function App() {
     if (r.state === "ended") { window.dispatchEvent(new Event("yyc-auth-expired")); return; }
     if (r.state === "blocked") { window.dispatchEvent(new CustomEvent("yyc-auth-blocked", { detail: { message: r.error } })); return; }
     if (r.state !== "ok") return;
-    const was = !!W.user.isAdmin, now = !!r.me.isAdmin;
+    const roleOf = (u) => (u && u.role) || (u && u.isAdmin ? "admin" : "viewer");
+    const wasRole = roleOf(W.user), nowRole = roleOf(r.me);
+    const was = !!(W.user.isEditor || W.user.isAdmin), now = !!(r.me.isEditor || r.me.isAdmin); // an admin is always an editor too
     W.user = { ...W.user, ...r.me };
     setRoleTick((n) => n + 1);
-    if (was === now) return;
-    if (now) { setIsAdmin(true); setDemoteHeld(false); flash("Your access changed: you are now an Admin.", "ok"); return; }
-    if (kbWorkingRef.current) { setDemoteHeld(true); flash("Your admin access has ended. Your open work stays on screen, but saving will be refused: copy what you need.", "error"); return; }
-    setIsAdmin(false);
-    flash("Your access changed: you are now a Viewer. Admin actions are no longer available.", "error");
+    if (wasRole === nowRole) return;
+    const label = { admin: "an Admin", editor: "an Editor", viewer: "a Viewer" }[nowRole];
+    if (now) { setEditOn(true); setDemoteHeld(false); flash(`Your access changed: you are now ${label}.`, "ok"); return; }
+    if (kbWorkingRef.current) { setDemoteHeld(true); flash("Your editing access has ended. Your open work stays on screen, but saving will be refused: copy what you need.", "error"); return; }
+    if (was) setEditOn(false);
+    flash("Your access changed: you are now a Viewer. Editing is no longer available.", "error");
   }, [flash]);
   useEffect(() => {
     if (!(window.storage?.remote && window.storage.user)) return undefined;
@@ -179,7 +184,7 @@ export default function App() {
   const authBtnClick = () => {
     if (exitBlocked) { flash(t.exitBlocked); return; }
     if (window.storage?.remote) { if (isGuest) window.dispatchEvent(new Event("yyc-show-login")); else window.storage.signOut(); return; }
-    if (isAdmin) setIsAdmin(false); else setGateOpen(true);
+    if (canEdit) setEditOn(false); else setGateOpen(true);
   };
   const exitBlocked = isAdmin && (adminLocked || confirm !== null || !!route.doc);
   const profileBlocked = exitBlocked || kbWorking || confirm !== null; // nothing in progress may be disturbed by opening the profile, changing the password or logging out
@@ -275,7 +280,7 @@ export default function App() {
     { key: "kb", icon: "book", label: t.tabs.kb },
     ...(isGuest ? [] : [{ key: "chat", icon: "chat", label: t.tabs.chat }]), // guests cannot use Ask the Brain
     { key: "explorer", icon: "scale", label: t.tabs.explorer },
-    ...(isAdmin ? [{ key: "gap", icon: "alert", label: t.tabs.gap }] : []),
+    ...(canEdit ? [{ key: "gap", icon: "alert", label: t.tabs.gap }] : []), // editors read the Gap Log; only admins clear it
     ...(isAdmin && window.storage?.remote ? [{ key: "users", icon: "user", label: t.tabs.users, badge: waitingRequests }] : []), // accounts need the shared database
   ];
 
@@ -345,7 +350,7 @@ export default function App() {
                 <span className="yyc-avatar">{profileInitial}</span>
                 <span style={{ minWidth: 0, flex: 1 }}>
                   <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{signedUser.email}</span>
-                  <span style={{ display: "block", fontSize: 11, color: P.sub, marginTop: 1 }}>{signedUser.isAdmin ? "Admin" : "Viewer"} · Profile</span>
+                  <span style={{ display: "block", fontSize: 11, color: P.sub, marginTop: 1 }}>{{ admin: "Admin", editor: "Editor" }[signedUser.role] || (signedUser.isAdmin ? "Admin" : "Viewer")} · Profile</span>
                 </span>
               </button>
             ) : (<>
@@ -423,7 +428,7 @@ export default function App() {
                   <ScreenBoundary><Suspense fallback={<SkeletonPage label="Loading the Knowledge Base" />}>
                   <KnowledgePanel
                     onWorking={setKbWorking}
-                    t={t} lang={lang} isAdmin={isAdmin} index={index} levers={levers}
+                    t={t} lang={lang} canEdit={canEdit} isAdmin={isAdmin} index={index} levers={levers}
                     refreshKB={refreshKB} openPreview={openPreview} flash={flash}
                     config={config} setConfig={setConfig} setConfirm={setConfirm}
                     setAdminLocked={setAdminLocked}
@@ -445,9 +450,9 @@ export default function App() {
                     />
                   )}
                   {tab === "explorer" && (
-                    <ExplorerPanel t={t} levers={levers} index={index} openPreview={openPreview} isAdmin={isAdmin} config={config} setConfig={setConfig} setConfirm={setConfirm} setAdminLocked={setAdminLocked} flash={flash} refreshKB={refreshKB} />
+                    <ExplorerPanel t={t} levers={levers} index={index} openPreview={openPreview} canEdit={canEdit} config={config} setConfig={setConfig} setConfirm={setConfirm} setAdminLocked={setAdminLocked} flash={flash} refreshKB={refreshKB} />
                   )}
-                  {tab === "gap" && isAdmin && <GapPanel t={t} flash={flash} setConfirm={setConfirm} />}
+                  {tab === "gap" && canEdit && <GapPanel t={t} flash={flash} setConfirm={setConfirm} isAdmin={isAdmin} />}
                   {tab === "users" && isAdmin && window.storage?.remote && <UsersPanel flash={flash} setConfirm={setConfirm} />}
                   </Suspense></ScreenBoundary>
                   </div>
@@ -478,11 +483,11 @@ export default function App() {
           </Suspense></ScreenBoundary>
         )
         : <DocLoading onClose={closePreview} />)}
-      {gateOpen && <ScreenBoundary><Suspense fallback={null}><AdminGate t={t} config={config} onOk={() => { setIsAdmin(true); setGateOpen(false); }} onClose={() => setGateOpen(false)} /></Suspense></ScreenBoundary>}
+      {gateOpen && <ScreenBoundary><Suspense fallback={null}><AdminGate t={t} config={config} onOk={() => { setEditOn(true); setGateOpen(false); }} onClose={() => setGateOpen(false)} /></Suspense></ScreenBoundary>}
       {palette && (
         <ScreenBoundary><Suspense fallback={null}>
           <CommandPalette
-            t={t} index={index} isAdmin={isAdmin} isGuest={isGuest}
+            t={t} index={index} isAdmin={isAdmin} canEdit={canEdit} isGuest={isGuest}
             onClose={() => setPalette(false)}
             onTab={(id) => setTab(id)}
             onDoc={(id) => openPreview(id)}

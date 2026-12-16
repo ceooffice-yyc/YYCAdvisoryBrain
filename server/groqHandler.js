@@ -64,7 +64,7 @@ export async function handleGroq(req, opts = {}) {
     if (!withDb) n = hosted(env) ? 1 : keys.length;
     else if (!waitFor('auth-fail', req.ip ? limitKey(req.ip) : clientIp(req.headers), 30, 60_000, now())) { // an address already over the wrong-token limit is not sent on to Supabase
       const a = await auth(req.headers || {}, env, now());
-      if (a.ok && a.user.isAdmin) n = keys.length;
+      if (a.ok && (a.user.isEditor || a.user.isAdmin)) n = keys.length;
       else if (!a.ok && /^Bearer\s+\S/i.test(String((req.headers || {}).authorization || ''))) hit('auth-fail', req.ip ? limitKey(req.ip) : clientIp(req.headers), 30, 60_000, now());
     }
     return json(200, { keys: n }, { 'Cache-Control': 'no-store' });
@@ -81,7 +81,7 @@ export async function handleGroq(req, opts = {}) {
       hit('auth-fail', ip, 30, 60_000, now());
       return json(a.status, { error: a.error, ...(a.code ? { code: a.code } : {}) });
     }
-    if (!a.user.isAdmin) return json(403, { error: 'You need an admin account to do that.' });
+    if (!(a.user.isEditor || a.user.isAdmin)) return json(403, { error: 'You need an editor or admin account to do that.' }); // reading an uploaded document is part of adding material
     who = a.user.id || a.user.email;
   } else {
     // No sign-in configured. Fine on your own PC (the server only listens on this machine); never on a hosted site, where it would be open to everyone.

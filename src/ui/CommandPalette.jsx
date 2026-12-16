@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { P } from "../theme.js";
 import { Icon } from "./Icon.jsx";
 
-export function CommandPalette({ t, index, isAdmin, isGuest, onClose, onTab, onDoc, onLever }) {
+export function CommandPalette({ t, index, isAdmin, canEdit, isGuest, onClose, onTab, onDoc, onLever }) {
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef(null);
@@ -12,7 +12,7 @@ export function CommandPalette({ t, index, isAdmin, isGuest, onClose, onTab, onD
 
   const items = useMemo(() => [
     ...Object.entries(t.tabs)
-      .filter(([k]) => (k !== "gap" || isAdmin) && (k !== "users" || (isAdmin && window.storage?.remote)) && !(k === "chat" && isGuest))
+      .filter(([k]) => (k !== "gap" || canEdit) && (k !== "users" || (isAdmin && window.storage?.remote)) && !(k === "chat" && isGuest))
       .map(([k, label]) => ({ type: "tab", id: k, label, sub: "", badge: t.kbarPage })),
     ...Object.keys(t.levers).map((l) => ({ type: "lever", id: l, label: t.levers[l], sub: "", badge: t.kbarLever })),
     ...index.map((d) => ({
@@ -20,7 +20,7 @@ export function CommandPalette({ t, index, isAdmin, isGuest, onClose, onTab, onD
       sub: `${t.docTypes[d.doc_type] || d.doc_type}${d.industry ? " · " + d.industry : ""}`,
       badge: t.kbarDoc,
     })),
-  ], [t, index, isAdmin, isGuest]);
+  ], [t, index, isAdmin, canEdit, isGuest]);
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();

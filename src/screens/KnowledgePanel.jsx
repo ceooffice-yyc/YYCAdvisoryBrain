@@ -156,7 +156,7 @@ function ImportPreviewModal({ t, plan, busy, onCancel, onConfirm }) {
 }
 
 /* One document card. Memoised: while someone types in the search box only the cards whose data changed are drawn again. */
-const DocCard = memo(function DocCard({ d, i, t, lang, isAdmin, lc, main, sub, on }) {
+const DocCard = memo(function DocCard({ d, i, t, lang, canEdit, lc, main, sub, on }) {
   const tc = TYPE_COLORS[d.doc_type] || TYPE_COLORS.notes;
   return (
     <div
@@ -190,7 +190,7 @@ const DocCard = memo(function DocCard({ d, i, t, lang, isAdmin, lc, main, sub, o
             </span>
           )}
         </span>
-        {isAdmin && (
+        {canEdit && (
           <div className="yyc-doc-actions" onClick={(e) => e.stopPropagation()}>
             <button className="yyc-icon-btn" onClick={() => on.edit(d.id)} title={t.edit} aria-label={t.edit}><Icon name="edit" size={13} /></button>
             <button className="yyc-icon-btn is-danger" onClick={() => on.del(d.id)} title={t.del} aria-label={t.del}><Icon name="trash" size={13} /></button>
@@ -202,7 +202,7 @@ const DocCard = memo(function DocCard({ d, i, t, lang, isAdmin, lc, main, sub, o
 });
 
 export function KnowledgePanel({
-  t, lang, isAdmin, index, levers, refreshKB, openPreview, flash, config, setConfig, setConfirm, setAdminLocked,
+  t, lang, canEdit, isAdmin, index, levers, refreshKB, openPreview, flash, config, setConfig, setConfirm, setAdminLocked,
   onWorking,
 }) {
   const leverKeys = Object.keys(t.levers);
@@ -248,7 +248,7 @@ export function KnowledgePanel({
   const [draftOffer, setDraftOffer] = useState(() => loadDraft(draftOwner)); // a draft from before the page was opened, waiting for "Restore" or "Discard"
   const draftWarned = useRef(false);
   useEffect(() => {
-    if (draftOffer || !isAdmin) return undefined; // never overwrite a draft the person has not decided about yet
+    if (draftOffer || !canEdit) return undefined; // never overwrite a draft the person has not decided about yet
     const build = () => {
       if (bulkItems.length && (mode === "bulk" || mode === "review")) return { kind: "bulk", items: bulkItems, ticks: bulkTicks, reviewId: mode === "review" ? bulkReviewId : null, reviewExtraction: mode === "review" && bulkReviewId ? extraction : null };
       if (mode === "review" && extraction && !bulkReviewId) return { kind: "single", title, text, html, extraction, mnaChoice };
@@ -266,7 +266,7 @@ export function KnowledgePanel({
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", onHide);
     return () => { clearTimeout(timer); window.removeEventListener("pagehide", flush); document.removeEventListener("visibilitychange", onHide); };
-  }, [draftOffer, isAdmin, draftOwner, mode, extraction, title, text, html, mnaChoice, bulkItems, bulkTicks, bulkReviewId, flash]);
+  }, [draftOffer, canEdit, draftOwner, mode, extraction, title, text, html, mnaChoice, bulkItems, bulkTicks, bulkReviewId, flash]);
   const restoreDraft = () => {
     if (!draftOffer) return;
     const d = draftOffer.draft;
@@ -919,7 +919,7 @@ export function KnowledgePanel({
     ...(subCat !== "all" ? [{ key: "sub", label: `Sub-industry: ${subCat}`, remove: () => setSubCat("all") }] : []),
   ];
 
-  if (mode === "trash" && isAdmin) {
+  if (mode === "trash" && canEdit) {
     const when = (iso) => { const ms = Date.parse(iso); return Number.isFinite(ms) ? ageLabel(ms) : "earlier"; };
     const by = (x) => (x.deleted_by ? ` by ${x.deleted_by}` : "");
     const docs = trash && trash.state === "ready" ? trash.docs : [], recs = trash && trash.state === "ready" ? trash.records : [];
@@ -1280,7 +1280,7 @@ export function KnowledgePanel({
     );
   }
 
-  if (mode === "bulk" && isAdmin) {
+  if (mode === "bulk" && canEdit) {
     const doneN = bulkItems.filter((x) => x.status === "done").length;
     const pendingN = bulkItems.filter((x) => x.status === "pending" || x.status === "extracting").length;
     const readyN = bulkItems.filter((x) => x.status === "ready").length;
@@ -1425,7 +1425,7 @@ export function KnowledgePanel({
     );
   }
 
-  if (mode === "add" && isAdmin) {
+  if (mode === "add" && canEdit) {
     return (
       <div>
         <div className="yyc-section-head">
@@ -1533,17 +1533,21 @@ export function KnowledgePanel({
         <div>
           <h1 className="yyc-section-title">{t.tabs.kb}</h1>
           <div className="yyc-section-sub">
-            {isAdmin
+            {canEdit
               ? t.kbAdmin
               : t.kbUser}
           </div>
         </div>
-        {isAdmin && (
+        {canEdit && (
           <div className="yyc-head-actions">
-            <button className="yyc-btn-secondary yyc-iconify" onClick={() => importRef.current?.click()} title={t.importKB}>
-              <Icon name="upload" size={15} /> <span className="yyc-btn-label">{t.importKB}</span>
-            </button>
-            <input ref={importRef} type="file" accept=".json,application/json" onChange={importBackup} style={{ display: "none" }} />
+            {isAdmin && ( // importing a backup can overwrite a lot at once: admins only
+              <>
+                <button className="yyc-btn-secondary yyc-iconify" onClick={() => importRef.current?.click()} title={t.importKB}>
+                  <Icon name="upload" size={15} /> <span className="yyc-btn-label">{t.importKB}</span>
+                </button>
+                <input ref={importRef} type="file" accept=".json,application/json" onChange={importBackup} style={{ display: "none" }} />
+              </>
+            )}
             <button className="yyc-btn-secondary yyc-iconify" onClick={exportBackup} title={t.exportKB}>
               <Icon name="download" size={15} /> <span className="yyc-btn-label">{t.exportKB}</span>
             </button>
@@ -1557,7 +1561,7 @@ export function KnowledgePanel({
         )}
       </div>
 
-      {isAdmin && draftOffer && (
+      {canEdit && draftOffer && (
         <div role="region" aria-label="Unsaved draft" className="yyc-draft-banner">
           <div style={{ display: "flex", gap: 12, alignItems: "flex-start", minWidth: 0, flex: "1 1 260px" }}>
             <span className="yyc-draft-ico" aria-hidden="true"><Icon name="file" size={16} /></span>
@@ -1703,7 +1707,7 @@ export function KnowledgePanel({
       {index.length === 0 ? (
         <div className="yyc-empty">
           <div className="yyc-empty-icon"><Icon name="book" size={22} /></div>
-          {isAdmin ? t.kbEmpty : t.kbEmptyViewer}
+          {canEdit ? t.kbEmpty : t.kbEmptyViewer}
         </div>
       ) : leverFilter !== "all" ? (
         Object.keys(groupedLevers).length === 0 ? (
@@ -1738,7 +1742,7 @@ export function KnowledgePanel({
                         t={t}
                         lang={lang}
                         onOpenPicker={setPickerRecord}
-                        isAdmin={isAdmin}
+                        canEdit={canEdit}
                         onEdit={setEditLeverRecord}
                         onDelete={deleteLeverRecord}
                       />
@@ -1758,7 +1762,7 @@ export function KnowledgePanel({
         <div className="yyc-grid">
           {sortedIndex.map((d, i) => {
             const { main, sub } = docMeta(d);
-            return <DocCard key={d.id} d={d} i={i} t={t} lang={lang} isAdmin={isAdmin} lc={leverCount(d.id)} main={main} sub={sub} on={cardHandlers} />;
+            return <DocCard key={d.id} d={d} i={i} t={t} lang={lang} canEdit={canEdit} lc={leverCount(d.id)} main={main} sub={sub} on={cardHandlers} />;
           })}
         </div>
       )}

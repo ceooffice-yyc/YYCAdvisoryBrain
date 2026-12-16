@@ -12,7 +12,8 @@
 //   anyone (no sign-in)                                      access_request: ask for an account (rate limited; answers the same for every address)
 //   guest (nobody signed in, only if ALLOW_GUEST=true)      library, kb, document, documents  (read-only, rate limited per address)
 //   any signed-in user                                       + gap_add, chat_get / chat_save (their own), suggestions_get
-//   admin (ADMIN_EMAILS or app_metadata.role = "admin")      + everything that changes the library, and reading any chat
+//   editor (app_metadata.role = "editor")                    + build the library: add / edit / delete / restore materials and lever records, lever categories, read the Gap Log
+//   admin (ADMIN_EMAILS or app_metadata.role = "admin")      + everything else: people and roles, backups import, search index, the log of who asked what, clearing the Gap Log, reading any chat
 //
 // Nothing is ever hard-deleted: every row has status ('active' | 'deleted'), deleted_at, and who created / changed / deleted it.
 // "Delete" only marks the row deleted; it then disappears from every read, and the data stays in the table.
@@ -263,7 +264,7 @@ const OPS = {
 
   // ── admin ──
   doc_save: {
-    level: 'admin',
+    level: 'editor',
     run: async ({ sb, user, env }, a) => {
       const doc = { ...docToRow(a.doc, user.email), created_by: user.email };
       const records = Array.isArray(a.records) ? a.records : [];
@@ -277,7 +278,7 @@ const OPS = {
     },
   },
   doc_update: {
-    level: 'admin',
+    level: 'editor',
     run: async ({ sb, user, env }, a) => {
       const doc = docToRow(a.doc, user.email);
       const records = Array.isArray(a.records) ? a.records : [];
@@ -298,7 +299,7 @@ const OPS = {
     },
   },
   doc_delete: {
-    level: 'admin',
+    level: 'editor',
     run: async ({ sb, user }, a) => {
       const id = trim(a.id, 100); if (!id) throw bad('Bad id');
       const was = must(await sb.from('documents').select('title,status').eq('id', id).limit(1), 'read document')[0];
@@ -312,7 +313,7 @@ const OPS = {
     },
   },
   record_save: {
-    level: 'admin',
+    level: 'editor',
     run: async ({ sb, user }, a) => {
       const row = recordToRow(a.record, 0, user.email);
       delete row.position; // keep the record's place inside its document
@@ -323,7 +324,7 @@ const OPS = {
     },
   },
   record_delete: {
-    level: 'admin',
+    level: 'editor',
     run: async ({ sb, user }, a) => {
       const id = trim(a.id, 100); if (!id) throw bad('Bad id');
       const was = must(await sb.from('records').select('claim_en,doc_id,doc_title,status').eq('id', id).limit(1), 'read record')[0];
@@ -342,11 +343,11 @@ const OPS = {
       return out;
     },
   },
-  trash_list: { level: 'admin', run: async ({ sb }) => trashList(sb) },
-  doc_restore: { level: 'admin', run: async ({ sb, user, env }, a) => { const id = trim(a.id, 100); if (!id) throw bad('Bad id'); return restoreDoc(sb, user, env, id); } },
-  record_restore: { level: 'admin', run: async ({ sb, user }, a) => { const id = trim(a.id, 100); if (!id) throw bad('Bad id'); return restoreRecord(sb, user, id); } },
+  trash_list: { level: 'editor', run: async ({ sb }) => trashList(sb) },
+  doc_restore: { level: 'editor', run: async ({ sb, user, env }, a) => { const id = trim(a.id, 100); if (!id) throw bad('Bad id'); return restoreDoc(sb, user, env, id); } },
+  record_restore: { level: 'editor', run: async ({ sb, user }, a) => { const id = trim(a.id, 100); if (!id) throw bad('Bad id'); return restoreRecord(sb, user, id); } },
   recategorize: { // an Others sub-category was deleted: its records move to another one
-    level: 'admin',
+    level: 'editor',
     run: async ({ sb, user }, a) => {
       const from = trim(a.from, 200), to = trim(a.to, 200); if (!from || !to) throw bad('Bad category');
       must(await sb.from('records').update({ other_category: to, updated_by: user.email, updated_at: nowIso() }).eq('lever', 'others').eq('other_category', from).eq('status', 'active'), 'update records');
@@ -363,7 +364,7 @@ const OPS = {
       return { exists: rows.filter((r) => r.status !== 'deleted').map((r) => r.id), deleted: rows.filter((r) => r.status === 'deleted').map((r) => r.id) };
     },
   },
-  config_save: { level: 'admin', run: async (ctx, a) => { if (!a.config || typeof a.config !== 'object') throw bad('Bad config'); await replaceLevers(ctx, a.config, 'levers_change'); return {}; } },
+  config_save: { level: 'editor', run: async (ctx, a) => { if (!a.config || typeof a.config !== 'object') throw bad('Bad config'); await replaceLevers(ctx, a.config, 'levers_change'); return {}; } },
   import_docs: {
     level: 'admin',
     run: async ({ sb, user, env }, a) => {
@@ -418,7 +419,7 @@ const OPS = {
     },
   },
   gap_list: {
-    level: 'admin',
+    level: 'editor',
     run: async ({ sb }) => ({ log: (await selectAll((a, b) => sb.from('gap_log').select('id,question,at,status').eq('status', 'active').order('at', { ascending: true }).range(a, b), 'read gap log')).map((r) => ({ id: r.id, q: r.question, at: r.at, status: r.status })) }),
   },
   gap_clear: {
@@ -471,12 +472,12 @@ export async function handleDb(req, { env = process.env, now = Date.now } = {}) 
 
   let user;
   if (signedOut && op && (op.level === 'public' || (op.level === 'guest' && guestAllowed(env)))) {
-    user = { id: null, email: null, isAdmin: false, guest: true };
+    user = { id: null, email: null, isAdmin: false, isEditor: false, guest: true };
   } else {
     if (!signedOut) { const blocked = waitFor('auth-fail', clientIp(req), 30, 60_000, now()); if (blocked) return tooMany(blocked); }
     // The role is read from Supabase again (not from the one-minute memory) for every admin-only action and for EVERY "who am I" (page load, refresh, the screen's own checks), so a changed role shows at once, on every server instance; a demoted
     // admin is stopped at once, on every server instance; ordinary reads keep the memory.
-    const fresh = (!!op && op.level === 'admin') || (method === 'GET' && q.action === 'me');
+    const fresh = (!!op && (op.level === 'admin' || op.level === 'editor')) || (method === 'GET' && q.action === 'me');
     const a = await authenticate(req.headers, env, now(), { allowMustChange: true, fresh });
     if (!a.ok) {
       if (!signedOut) hit('auth-fail', clientIp(req), 30, 60_000, now()); // a wrong or forged token, over and over
@@ -496,6 +497,7 @@ export async function handleDb(req, { env = process.env, now = Date.now } = {}) 
   if (method !== 'POST') return json(405, { error: 'Method not allowed' });
   if (!op) return json(400, { error: 'Unknown operation' });
   if (op.level === 'admin' && !user.isAdmin) return json(403, { error: 'You need an admin account to do that.' });
+  if (op.level === 'editor' && !(user.isEditor || user.isAdmin)) return json(403, { error: 'You need an editor or admin account to do that.' }); // an admin is always an editor too
 
   try {
     const out = await withTrace('library-save', { env, userId: user.id }, () => op.run({ sb: getClient(env), user, now, env, headers: req.headers || {}, ip: clientIp(req) }, req.body || {}));

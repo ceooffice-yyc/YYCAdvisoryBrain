@@ -70,7 +70,7 @@ export function UsersPanel({ flash, setConfirm }) {
       await load();
     },
   });
-  const roleWord = (r) => (r === "admin" ? "an admin" : "a viewer");
+  const roleWord = (r) => (r === "admin" ? "an admin" : r === "editor" ? "an editor" : "a viewer");
   /* The "Create account" pop-up calls this. Returns true when it worked (the pop-up closes); on a failure the reason is a toast and the pop-up stays open. */
   const createPerson = async ({ email: to, name, role, method }) => {
     try {
@@ -91,9 +91,14 @@ export function UsersPanel({ flash, setConfirm }) {
     else ask(`Reject ${r.name || r.email}?`, `${r.email} is not given access. They are not contacted.`, "Reject", () => window.db.requestDecide(r.id, "reject"), "Request rejected", true);
   };
   const rejectAll = () => ask(`Reject all ${pending.length} waiting requests?`, "None of them is given access and nobody is contacted. Use this to clear a list filled with requests you do not recognise.", "Reject all", () => window.db.requestsRejectAll(), "All waiting requests rejected", true);
-  const changeRole = (u) => {
-    const next = u.role === "admin" ? "viewer" : "admin";
-    ask(next === "admin" ? `Make ${u.email} an admin?` : `Make ${u.email} a viewer?`, next === "admin" ? "Admins can add, edit and delete library content, import backups, and manage people here." : "They keep reading the library and asking questions, but can no longer change it.", next === "admin" ? "Make admin" : "Make viewer", () => window.db.userSetRole(u.id, next), "Role changed", next === "viewer");
+  const ROLE_NOTE = {
+    admin: "Admins can do everything: add, edit and delete library content, import backups, and manage people here.",
+    editor: "Editors can add, edit, delete and restore materials, manage lever categories and read the Gap Log. They cannot manage people, import backups or see who asked what.",
+    viewer: "They keep reading the library and asking questions, but can no longer change it.",
+  };
+  const changeRole = (u, next) => {
+    if (!next || next === u.role) return;
+    ask(`Make ${u.email} ${roleWord(next)}?`, ROLE_NOTE[next], `Make ${next}`, () => window.db.userSetRole(u.id, next), "Role changed", next !== "admin" && u.role === "admin");
   };
   const toggleDisabled = (u) => {
     if (u.disabled) ask(`Enable ${u.email}?`, "They can sign in again.", "Enable", () => window.db.userSetDisabled(u.id, false), "Account enabled");
@@ -159,6 +164,7 @@ export function UsersPanel({ flash, setConfirm }) {
                 </div>
                 <select className="yyc-input" aria-label={`Role for ${r.email}`} value={reqRole[r.id] || "viewer"} onChange={(e) => setReqRole({ ...reqRole, [r.id]: e.target.value })} style={{ width: 110, padding: "6px 8px", fontSize: 13 }}>
                   <option value="viewer">Viewer</option>
+                  <option value="editor">Editor</option>
                   <option value="admin">Admin</option>
                 </select>
                 {emailInvites && <button className="yyc-btn-primary" style={small} onClick={() => decide(r, "approve", "email")}>Approve (email invite)</button>}
@@ -179,14 +185,20 @@ export function UsersPanel({ flash, setConfirm }) {
                   <div style={{ fontSize: 11.5, color: P.faint, marginTop: 2 }}>last signed in {when(u.lastSignInAt)}</div>
                 </div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {u.role === "admin" ? chip("Admin", P.goldSoft, P.goldDark) : chip("Viewer", P.wash, P.sub)}
+                  {u.role === "admin" ? chip("Admin", P.goldSoft, P.goldDark) : u.role === "editor" ? chip("Editor", P.greenSoft, P.greenText) : chip("Viewer", P.wash, P.sub)}
                   {statusChip(u)}
                 </div>
                 {u.id !== meId && (
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                     {u.roleLocked
                       ? <span title="This admin is set in the server settings (ADMIN_EMAILS)" style={{ fontSize: 11.5, color: P.faint, alignSelf: "center" }}>set in server settings</span>
-                      : <button className="yyc-btn-secondary" style={small} onClick={() => changeRole(u)}>{u.role === "admin" ? "Make viewer" : "Make admin"}</button>}
+                      : (
+                        <select className="yyc-input" aria-label={`Role for ${u.email}`} value={u.role} onChange={(e) => changeRole(u, e.target.value)} style={{ width: 110, padding: "6px 8px", fontSize: 13 }}>
+                          <option value="viewer">Viewer</option>
+                          <option value="editor">Editor</option>
+                          <option value="admin">Admin</option>
+                        </select>
+                      )}
                     {emailInvites && <button className="yyc-btn-secondary" style={small} onClick={() => resetByEmail(u)}>Send reset email</button>}
                     <button className="yyc-btn-secondary" style={small} onClick={() => tempPassword(u)}>Temporary password</button>
                     <button className="yyc-btn-secondary" style={{ ...small, ...(u.disabled ? {} : { borderColor: P.red, color: P.redText }) }} onClick={() => toggleDisabled(u)}>{u.disabled ? "Enable" : "Disable"}</button>

@@ -48,7 +48,8 @@ export function CreateAccountModal({ emailInvites, onSubmit, onClose }) {
         <fieldset className="yyc-create-group"><legend>Role</legend>
           <div className="yyc-opt-group">
             {radio("role", "viewer", role, setRole, "Viewer", "Reads the library and asks questions.")}
-            {radio("role", "admin", role, setRole, "Admin", "Also changes the library and manages people.")}
+            {radio("role", "editor", role, setRole, "Editor", "Also adds and edits materials, manages lever categories and reads the Gap Log.")}
+            {radio("role", "admin", role, setRole, "Admin", "Everything an editor can do, and also manages people, backups and the search index.")}
           </div>
         </fieldset>
 
@@ -62,7 +63,7 @@ export function CreateAccountModal({ emailInvites, onSubmit, onClose }) {
         )}
         <p className="yyc-create-note">
           {invite ? "An email with a link to set a password is sent to them." : "You are shown a one-time temporary password to give them. They must choose their own at first sign-in."}
-          {role === "admin" ? " As an admin they can add, edit and delete library content and manage people." : ""}
+          {role === "admin" ? " As an admin they can add, edit and delete library content and manage people." : role === "editor" ? " As an editor they can add, edit and delete library content, but cannot manage people." : ""}
         </p>
 
         <div className="yyc-create-actions">

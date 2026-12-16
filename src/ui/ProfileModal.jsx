@@ -38,7 +38,7 @@ export function ProfileModal({ user, onClose }) {
           <span className="yyc-avatar" style={{ width: 44, height: 44, fontSize: 18 }}>{(user.email || "?").charAt(0).toUpperCase()}</span>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 15, fontWeight: 750, overflowWrap: "anywhere", lineHeight: 1.3 }}>{user.email}</div>
-            <div style={{ fontSize: 12.5, color: P.sub, marginTop: 2 }}>{user.isAdmin ? "Admin" : "Viewer"}</div>
+            <div style={{ fontSize: 12.5, color: P.sub, marginTop: 2 }}>{{ admin: "Admin", editor: "Editor" }[user.role] || (user.isAdmin ? "Admin" : "Viewer")}</div>
           </div>
           <button className="yyc-btn-secondary" style={{ padding: "5px 9px", ...lock }} onClick={onClose} disabled={busy} aria-label="Close"><Icon name="close" size={13} /></button>
         </div>

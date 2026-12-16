@@ -7,7 +7,7 @@ import { CopyButton } from "./CopyButton.jsx";
 import { formatStrategy } from "../lib/copy.js";
 import { ClaimText, ImpactBox } from "./ClaimView.jsx";
 
-export function LeverRecordCard({ record, meta, t, lang, onOpenPicker, isAdmin, onEdit, onDelete }) {
+export function LeverRecordCard({ record, meta, t, lang, onOpenPicker, canEdit, onEdit, onDelete }) {
   const isZh = lang === "zh";
   const claim = isZh
     ? (record.claim_zh || record.claim_en)
@@ -58,7 +58,7 @@ export function LeverRecordCard({ record, meta, t, lang, onOpenPicker, isAdmin, 
         </div>
         <div className="yyc-doc-actions" style={{ opacity: 1 }} onClick={(e) => e.stopPropagation()}>
           <CopyButton label="Copy this strategy" done="Strategy copied" getText={() => formatStrategy(record, { leverName: t.levers[record.lever] || record.lever, docTitle: meta?.title })} />
-          {isAdmin && (<>
+          {canEdit && (<>
             <button className="yyc-icon-btn" onClick={() => onEdit(record)} title={t.edit} aria-label={t.edit}><Icon name="edit" size={13} /></button>
             <button className="yyc-icon-btn is-danger" onClick={() => onDelete(record)} title={t.del} aria-label={t.del}><Icon name="trash" size={13} /></button>
           </>)}

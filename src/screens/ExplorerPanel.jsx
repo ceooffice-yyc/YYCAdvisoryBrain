@@ -12,7 +12,7 @@ import { CopyButton } from "../ui/CopyButton.jsx";
 import { navigate, useRoute } from "../lib/route.js";
 import { formatStrategy } from "../lib/copy.js";
 
-export function ExplorerPanel({ t, levers, index, openPreview, isAdmin, config, setConfig, setConfirm, setAdminLocked, flash, refreshKB }) {
+export function ExplorerPanel({ t, levers, index, openPreview, canEdit, config, setConfig, setConfirm, setAdminLocked, flash, refreshKB }) {
   const [showMgr, setShowMgr] = useState(false);
   const leverKeys = Object.keys(t.levers);
   // The filters live in the address (src/lib/route.js), so they survive a refresh, work with the Back button, and can be shared as a link.
@@ -70,9 +70,9 @@ export function ExplorerPanel({ t, levers, index, openPreview, isAdmin, config, 
           <h1 className="yyc-section-title">{t.tabs.explorer}</h1>
           <div className="yyc-section-sub">{t.explorerIntro}</div>
         </div>
-        {isAdmin && <button className="yyc-btn-secondary" onClick={() => setShowMgr(true)}>Manage lever categories</button>}
+        {canEdit && <button className="yyc-btn-secondary" onClick={() => setShowMgr(true)}>Manage lever categories</button>}
       </div>
-      {showMgr && isAdmin && <LeverManagerModal t={t} config={config} setConfig={setConfig} setConfirm={setConfirm} setAdminLocked={setAdminLocked} flash={flash} refreshKB={refreshKB} onClose={() => setShowMgr(false)} />}
+      {showMgr && canEdit && <LeverManagerModal t={t} config={config} setConfig={setConfig} setConfirm={setConfirm} setAdminLocked={setAdminLocked} flash={flash} refreshKB={refreshKB} onClose={() => setShowMgr(false)} />}
 
       {/* lever filter: the same chip row as the Knowledge Base (wraps on desktop, one swipeable line on phones) */}
       <div ref={leverRowRef} className="yyc-chip-row" role="group" aria-label={t.filterByLever} style={{ marginBottom: 16 }}>
