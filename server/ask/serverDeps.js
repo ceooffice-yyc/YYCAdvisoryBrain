@@ -23,7 +23,7 @@ export function makeServerDeps(sb, env, llm, { log = console.error } = {}) {
     if (taggedIds.length) { // documents tagged with @ come first, represented by their best chunks
       const tagged = await makeLocalRetriever(() => loadDocsForSearch(sb, taggedIds), { ttlMs: 0 }).retrieve({ question, keywords, taggedIds });
       const top = found.mode === 'hybrid' ? 2 / 61 : 1 / 61; // the best possible score in this search mode
-      const forced = tagged.chunks.filter((c) => taggedIds.includes(c.doc_id)).map((c) => ({ ...c, score: top }));
+      const forced = tagged.chunks.filter((c) => taggedIds.includes(c.doc_id)).map((c) => ({ ...c, score: top, pinned: true })); // pinned: put first because the person tagged it, not because the search ranked it (the usage monitor leaves these out of the search scores)
       const have = new Set(forced.map((c) => `${c.doc_id}#${c.pos}`));
       found = {
         ...found,

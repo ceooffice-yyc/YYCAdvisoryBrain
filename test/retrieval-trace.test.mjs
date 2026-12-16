@@ -75,3 +75,44 @@ test('ask: the pipeline reports the search once, with real counts; a refused que
   assert.equal(none.length, 1);
   assert.equal(none[0].metadata.nothing_found, true);
 });
+
+test('a tagged material is counted but never makes the search look better than it was', () => {
+  const s = retrievalSummary({
+    chunks: [{ doc_id: 'd1', score: 0.0328, pinned: true }, { doc_id: 'd1', score: 0.0328, pinned: true }, { doc_id: 'd2', score: 0.0328, pinned: true }, { doc_id: 'd3', score: 0.0318 }, { doc_id: 'd4', score: 0.0301 }],
+    mode: 'hybrid', used: { passages: 5, records: 0 },
+  });
+  assert.equal(s.metadata.tagged_materials, 2);
+  assert.equal(s.metadata.passages_found, 5); // everything that went to the prompt is still counted
+  assert.equal(s.metadata.passage_scores, '0.0318, 0.0301'); // but only what the search found is scored
+  assert.equal(s.metadata.score_gap, 0.0017);
+  assert.equal(s.scores.retrieval_top_score, 0.0318);
+  assert.equal(s.metadata.material_ids, 'd1, d2, d3, d4'); // IDs only, as before
+});
+
+test('when only tagged material came back, no score is made up and it is not "nothing found"', () => {
+  const s = retrievalSummary({ chunks: [{ doc_id: 'd1', score: 0.0328, pinned: true }], mode: 'hybrid', used: { passages: 1, records: 0 } });
+  assert.equal(s.metadata.nothing_found, false);
+  assert.equal(s.metadata.passage_scores, '');
+  assert.equal(s.metadata.score_gap, null);
+  assert.equal('retrieval_top_score' in s.scores, false);
+  assert.equal('retrieval_score_gap' in s.scores, false);
+  assert.equal(s.scores.retrieval_results_used, 1);
+});
+
+test('an untagged question has no tagged materials, and the scores are as before', () => {
+  const s = retrievalSummary({ chunks: [{ doc_id: 'd1', score: 0.9 }, { doc_id: 'd2', score: 0.8 }] });
+  assert.equal(s.metadata.tagged_materials, 0);
+  assert.equal(s.metadata.passage_scores, '0.9, 0.8');
+  assert.equal(s.scores.retrieval_top_score, 0.9);
+});
+
+test('the search marks the passages it put first because of an @ tag, and only those', async () => {
+  const retriever = makeLocalRetriever(async () => docs);
+  const tagId = 'd-gamma'; // the question below is about the other two
+  const out = await retriever.retrieve({ question: 'premium cooler brand and store demonstrations for snacks', keywords: ['cooler', 'snack'], taggedIds: [tagId] });
+  const pinned = out.chunks.filter((c) => c.pinned);
+  assert.ok(pinned.length > 0 && pinned.every((c) => c.doc_id === tagId));
+  assert.ok(out.chunks.some((c) => !c.pinned), 'the ordinary search results are not marked');
+  const plain = await retriever.retrieve({ question: 'premium cooler brand and store demonstrations for snacks', keywords: ['cooler', 'snack'], taggedIds: [] });
+  assert.ok(plain.chunks.every((c) => !c.pinned));
+});

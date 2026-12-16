@@ -50,7 +50,7 @@ export function makeLocalRetriever(loadDocuments, { ttlMs = 30000, now = Date.no
       const own = bm25Rank(question, chunks.filter((c) => c.doc_id === id), (c) => `${c.heading} ${c.text}`, kwText);
       const top = pickChunks(own.length ? own : chunks.filter((c) => c.doc_id === id).slice(0, PER_DOC).map((item) => ({ item, score: 0 })));
       const best = picked.length ? Math.max(...picked.map((c) => c.score)) : 1;
-      forced.push(...top.map((c) => ({ ...c, score: Math.max(c.score, best) })));
+      forced.push(...top.map((c) => ({ ...c, score: Math.max(c.score, best), pinned: true })));
     }
     const all = [...forced, ...picked.filter((c) => !forced.some((f) => f.doc_id === c.doc_id && f.pos === c.pos))];
     const docIds = [...new Set(all.map((c) => c.doc_id))];

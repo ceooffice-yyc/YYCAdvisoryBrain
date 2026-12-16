@@ -10,7 +10,11 @@ const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 /* chunks: [{doc_id, score}]   records: ranked lever records [{doc_id, _score}]   used: { passages, records } after the size budget   ms: time the search took */
 export function retrievalSummary({ chunks = [], records = [], mode = null, used = {}, ms = null } = {}) {
   const passages = [...chunks].sort((a, b) => num(b.score) - num(a.score));
-  const passageScores = passages.slice(0, TOP).map((c) => round(num(c.score)));
+  // A passage from a material the person tagged with @ is given the best possible score so it comes first. That says nothing about how well the
+  // search did, so the scores and the gap are worked out from the passages the search itself found.
+  const searched = passages.filter((c) => !c.pinned);
+  const tagged = new Set(passages.filter((c) => c.pinned).map((c) => c.doc_id));
+  const passageScores = searched.slice(0, TOP).map((c) => round(num(c.score)));
   const recordScores = records.slice(0, TOP).map((r) => round(num(r._score)));
   const materials = [...new Set([...passages.map((c) => c.doc_id), ...records.map((r) => r.doc_id)].filter(Boolean))].slice(0, TOP);
   const nothing = !passages.length && !records.length;
@@ -20,6 +24,7 @@ export function retrievalSummary({ chunks = [], records = [], mode = null, used 
     metadata: {
       mode: mode || 'unknown',
       passages_found: passages.length,
+      tagged_materials: tagged.size,
       records_found: records.length,
       passages_used: num(used.passages),
       records_used: num(used.records),
