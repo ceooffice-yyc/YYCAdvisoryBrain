@@ -451,6 +451,42 @@ export function GlobalStyles() {
       .yyc-fab-space { padding-bottom: 72px; }
       .yyc-btn-primary.yyc-fab { position: fixed; right: 24px; bottom: 24px; z-index: 40; min-height: 48px; padding: 12px 20px; box-shadow: ${P.s3}; }
       @media (max-width: 899px) { .yyc-btn-primary.yyc-fab { right: 14px; bottom: calc(78px + env(safe-area-inset-bottom)); } }
+      /* Users > People: one row per person. The role dropdown IS the role (colour coded); the status is a label of the same height; the rest is behind one menu.
+         The list is a size container, so the row turns into a card by the space it really has (not the screen width). */
+      .yyc-ppl { container-type: inline-size; }
+      .yyc-ppl-row { display: grid; grid-template-columns: minmax(0, 1fr) 140px 192px 40px; align-items: center; gap: 12px; padding: 11px 18px; border-top: 1px solid ${P.line}; }
+      .yyc-ppl-head { border-top: 0; padding-top: 2px; padding-bottom: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: ${P.faint}; }
+      .yyc-ppl-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+      .yyc-ppl-avatar { width: 36px; height: 36px; border-radius: 50%; background: ${P.wash}; color: ${P.sub}; border: 1px solid ${P.line}; display: grid; place-items: center; font-size: 14px; font-weight: 750; flex: none; }
+      .yyc-ppl-badge { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+      .yyc-ppl-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+      .yyc-ppl-badge.is-ok { background: ${P.greenSoft}; color: ${P.greenText}; }
+      .yyc-ppl-badge.is-warn { background: ${P.goldSoft}; color: ${P.goldText}; }
+      .yyc-ppl-badge.is-off { background: ${P.redSoft}; color: ${P.redText}; }
+      .yyc-ppl-role { position: relative; display: inline-flex; align-items: center; height: 32px; border-radius: 999px; border: 1px solid; font-size: 12.5px; font-weight: 700; gap: 6px; }
+      .yyc-ppl-role.is-admin { background: ${P.goldSoft}; color: ${P.goldDark}; border-color: ${P.gold}; }
+      .yyc-ppl-role.is-editor { background: ${P.greenSoft}; color: ${P.greenText}; border-color: ${P.green}; }
+      .yyc-ppl-role.is-viewer { background: ${P.wash}; color: ${P.sub}; border-color: ${P.lineDark}; }
+      .yyc-ppl-role.is-fixed { padding: 0 13px; }
+      .yyc-ppl-role select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: inherit; height: 30px; min-height: 0; width: auto; min-width: 104px; padding: 0 30px 0 13px; border-radius: 999px; cursor: pointer; }
+      .yyc-ppl-role select:focus-visible { outline: none; box-shadow: ${P.focus}; }
+      .yyc-ppl-role .yyc-ppl-caret { position: absolute; right: 10px; pointer-events: none; }
+      .yyc-ppl-menuwrap { position: relative; justify-self: end; }
+      .yyc-ppl-more { width: 34px; height: 34px; border-radius: 50%; border: 1px solid ${P.lineDark}; background: ${P.card}; color: ${P.sub}; display: grid; place-items: center; cursor: pointer; padding: 0; }
+      .yyc-ppl-more:hover, .yyc-ppl-more[aria-expanded="true"] { background: ${P.wash}; border-color: ${P.ink}; color: ${P.ink}; }
+      .yyc-ppl-menu { position: absolute; right: 0; top: 40px; z-index: 20; width: 250px; background: ${P.card}; border: 1px solid ${P.line}; border-radius: 12px; box-shadow: ${P.s3}; padding: 6px; }
+      .yyc-ppl-menu.is-up { top: auto; bottom: 40px; }
+      .yyc-ppl-menu button { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: ${P.ink}; padding: 0 10px; height: 40px; border-radius: 8px; cursor: pointer; text-align: left; }
+      .yyc-ppl-menu button:hover, .yyc-ppl-menu button:focus-visible { background: ${P.wash}; }
+      .yyc-ppl-menu button.is-danger { color: ${P.redText}; }
+      .yyc-ppl-menu button.is-danger:hover, .yyc-ppl-menu button.is-danger:focus-visible { background: ${P.redSoft}; }
+      .yyc-ppl-menu hr { border: 0; border-top: 1px solid ${P.line}; margin: 5px 4px; }
+      @container (max-width: 640px) {
+        .yyc-ppl-head { display: none; }
+        .yyc-ppl-row { grid-template-columns: auto 1fr 44px; grid-template-areas: "who who act" "role status status"; gap: 10px 8px; padding: 14px; }
+        .yyc-ppl-who { grid-area: who; } .yyc-ppl-c-role { grid-area: role; justify-self: start; } .yyc-ppl-c-status { grid-area: status; justify-self: start; } .yyc-ppl-menuwrap { grid-area: act; }
+      }
+      @media (max-width: 899px) { .yyc-ppl-more { width: 44px; height: 44px; } .yyc-ppl-menu button { height: 46px; } }
       /* the link from a strategy to its section, as a button */
       .yyc-section-btn { max-width: 100%; text-align: left; }
       .yyc-toasts { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }

@@ -1,6 +1,6 @@
 // The Users screen (admins): requests, accounts, activity.
 // Split out of src/App.jsx (PERF-02): the code is unchanged, only moved.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { P, S } from "../theme.js";
 import { SkeletonPage } from "../ui/Skeleton.jsx";
 import { Icon } from "../ui/Icon.jsx";
@@ -25,6 +25,48 @@ function TempPasswordModal({ info, onClose }) {
           <button className="yyc-btn-primary" onClick={onClose} autoFocus>I have passed it on</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/* The "⋯" menu at the end of a person's row: the actions that are rare or risky, so they are not a button on every row.
+   Opens with the first item focused; Up/Down move, Escape closes and gives the focus back, a click elsewhere closes. */
+function RowMenu({ u, up, emailInvites, onReset, onTemp, onToggle }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef(null);
+  const trigger = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (wrap.current && !wrap.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("touchstart", away);
+    wrap.current?.querySelector('[role="menuitem"]')?.focus();
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("touchstart", away); };
+  }, [open]);
+  const key = (e) => {
+    const items = [...wrap.current.querySelectorAll('[role="menuitem"]')];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); setOpen(false); trigger.current?.focus(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length]?.focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); items[(i + items.length - 1) % items.length]?.focus(); }
+    else if (e.key === "Tab") setOpen(false);
+  };
+  const pick = (fn) => { setOpen(false); fn(u); };
+  return (
+    <div className="yyc-ppl-menuwrap" ref={wrap}>
+      <button ref={trigger} type="button" className="yyc-ppl-more" aria-label={`Actions for ${u.email}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((x) => !x)}>
+        <Icon name="more" size={18} />
+      </button>
+      {open && (
+        <div className={`yyc-ppl-menu ${up ? "is-up" : ""}`} role="menu" aria-label={`Actions for ${u.email}`} onKeyDown={key}>
+          {emailInvites && <button type="button" role="menuitem" onClick={() => pick(onReset)}><Icon name="mail" size={16} /> Send reset email</button>}
+          <button type="button" role="menuitem" onClick={() => pick(onTemp)}><Icon name="key" size={16} /> Set temporary password</button>
+          <hr />
+          {u.disabled
+            ? <button type="button" role="menuitem" onClick={() => pick(onToggle)}><Icon name="checkCircle" size={16} /> Enable account</button>
+            : <button type="button" role="menuitem" className="is-danger" onClick={() => pick(onToggle)}><Icon name="ban" size={16} /> Disable account</button>}
+        </div>
+      )}
     </div>
   );
 }
@@ -113,7 +155,28 @@ export function UsersPanel({ flash, setConfirm }) {
   const chip = (text, bg, fg) => <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: bg, color: fg, whiteSpace: "nowrap" }}>{text}</span>;
   const when = (x) => (x ? new Date(x).toLocaleString("en-MY") : "never");
   const small = { padding: "5px 10px", fontSize: 12 };
-  const statusChip = (u) => (u.disabled ? chip("Disabled", P.redSoft, P.red) : u.mustChange ? chip("Temporary password, not changed yet", P.goldSoft, P.goldDark) : !u.accepted ? chip("Invited, not opened yet", P.goldSoft, P.goldDark) : chip("Active", P.greenSoft, P.green));
+  /* A short label (the full sentence is the tooltip). Its wording differs from the "Set temporary password" action on purpose. */
+  const statusBadge = (u) => {
+    const [text, tone, full] = u.disabled ? ["Disabled", "off", "This account is disabled"] : u.mustChange ? ["Password not changed", "warn", "Temporary password, not changed yet"] : !u.accepted ? ["Invite not opened", "warn", "Invited, not opened yet"] : ["Active", "ok", "Active"];
+    return <span className={`yyc-ppl-badge is-${tone}`} title={full}>{text}</span>;
+  };
+  const roleName = { admin: "Admin", editor: "Editor", viewer: "Viewer" };
+  /* The role: a dropdown for someone else, a plain label for yourself or for an admin set in the server settings. It is also the only place the role is shown. */
+  const roleControl = (u) => {
+    const r = roleName[u.role] ? u.role : "viewer";
+    if (u.id === meId) return <span className={`yyc-ppl-role is-${r} is-fixed`}>{roleName[r]}</span>;
+    if (u.roleLocked) return <span className={`yyc-ppl-role is-${r} is-fixed`} title="This admin is set in the server settings (ADMIN_EMAILS)"><Icon name="lock" size={14} /> {roleName[r]}</span>;
+    return (
+      <span className={`yyc-ppl-role is-${r}`}>
+        <select aria-label={`Role for ${u.email}`} value={r} onChange={(e) => changeRole(u, e.target.value)}>
+          <option value="viewer">Viewer</option>
+          <option value="editor">Editor</option>
+          <option value="admin">Admin</option>
+        </select>
+        <span className="yyc-ppl-caret"><Icon name="chevronDown" size={14} /></span>
+      </span>
+    );
+  };
 
   const TABS = [
     { id: "people", label: "People", count: people.length },
@@ -176,36 +239,25 @@ export function UsersPanel({ flash, setConfirm }) {
         )}
 
         {tab === "people" && (
-          <div style={{ ...S.card, overflow: "hidden", marginBottom: 16 }}>
+          <div style={{ ...S.card, marginBottom: 16 }}>{/* not overflow:hidden, so a menu on the last row is not cut off */}
             <div style={{ padding: "14px 18px", fontWeight: 750 }}>People ({people.length})</div>
-            {people.map((u) => (
-              <div key={u.id} style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "12px 18px", borderTop: `1px solid ${P.line}` }}>
-                <div style={{ flex: 1, minWidth: 220 }}>
-                  <div style={{ fontSize: 14, fontWeight: 650, wordBreak: "break-all" }}>{u.email}{u.id === meId ? <span style={{ fontWeight: 500, color: P.sub }}> (you)</span> : null}</div>
-                  <div style={{ fontSize: 11.5, color: P.faint, marginTop: 2 }}>last signed in {when(u.lastSignInAt)}</div>
-                </div>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {u.role === "admin" ? chip("Admin", P.goldSoft, P.goldDark) : u.role === "editor" ? chip("Editor", P.greenSoft, P.greenText) : chip("Viewer", P.wash, P.sub)}
-                  {statusChip(u)}
-                </div>
-                {u.id !== meId && (
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    {u.roleLocked
-                      ? <span title="This admin is set in the server settings (ADMIN_EMAILS)" style={{ fontSize: 11.5, color: P.faint, alignSelf: "center" }}>set in server settings</span>
-                      : (
-                        <select className="yyc-input" aria-label={`Role for ${u.email}`} value={u.role} onChange={(e) => changeRole(u, e.target.value)} style={{ width: 110, padding: "6px 8px", fontSize: 13 }}>
-                          <option value="viewer">Viewer</option>
-                          <option value="editor">Editor</option>
-                          <option value="admin">Admin</option>
-                        </select>
-                      )}
-                    {emailInvites && <button className="yyc-btn-secondary" style={small} onClick={() => resetByEmail(u)}>Send reset email</button>}
-                    <button className="yyc-btn-secondary" style={small} onClick={() => tempPassword(u)}>Temporary password</button>
-                    <button className="yyc-btn-secondary" style={{ ...small, ...(u.disabled ? {} : { borderColor: P.red, color: P.redText }) }} onClick={() => toggleDisabled(u)}>{u.disabled ? "Enable" : "Disable"}</button>
+            <div className="yyc-ppl">
+              <div className="yyc-ppl-row yyc-ppl-head" aria-hidden="true"><span>Person</span><span>Role</span><span>Status</span><span /></div>
+              {people.map((u, i) => (
+                <div key={u.id} className="yyc-ppl-row">
+                  <div className="yyc-ppl-who">
+                    <span className="yyc-ppl-avatar" aria-hidden="true">{(u.email || "?")[0].toUpperCase()}</span>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 14, fontWeight: 650, overflowWrap: "anywhere" }}>{u.email}{u.id === meId ? <span style={{ fontWeight: 500, color: P.sub }}> (you)</span> : null}</div>
+                      <div style={{ fontSize: 12, color: P.faint, marginTop: 1 }}>last signed in {when(u.lastSignInAt)}</div>
+                    </div>
                   </div>
-                )}
-              </div>
-            ))}
+                  <div className="yyc-ppl-c-role">{roleControl(u)}</div>
+                  <div className="yyc-ppl-c-status">{statusBadge(u)}</div>
+                  {u.id !== meId ? <RowMenu u={u} up={people.length > 3 && i >= people.length - 2} emailInvites={emailInvites} onReset={resetByEmail} onTemp={tempPassword} onToggle={toggleDisabled} /> : null}
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
