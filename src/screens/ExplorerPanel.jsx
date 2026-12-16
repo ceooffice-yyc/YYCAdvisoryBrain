@@ -1,6 +1,7 @@
 // The Lever Explorer screen.
 // Split out of src/App.jsx (PERF-02): the code is unchanged, only moved.
 import { useMemo, useRef, useState } from "react";
+import { Icon } from "../ui/Icon.jsx";
 import { tokenizeQuery } from "../../server/ask/text.js";
 import { P, S } from "../theme.js";
 import { OTHER_CATS } from "../lib/levers.js";
@@ -144,9 +145,8 @@ export function ExplorerPanel({ t, levers, index, openPreview, isAdmin, config, 
                   <ImpactBox record={r} style={{ marginTop: 6 }} />
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 5, flexWrap: "wrap" }}>
                     {r.section ? (
-                      <button className="yyc-linkbtn" onClick={() => openPreview(docId, r.section)}
-                      style={{ background: "none", border: "none", padding: 0, marginTop: 5, cursor: "pointer", fontFamily: "inherit", fontSize: 12, fontWeight: 700, color: P.crimsonText, textDecoration: "underline" }}>
-                      {r.section} →
+                      <button type="button" className="yyc-chip-btn yyc-section-btn" onClick={() => openPreview(docId, r.section)}>
+                      <Icon name="file" size={13} /> {r.section} <Icon name="arrowRight" size={13} />
                     </button>
                     ) : <span />}
                     <CopyButton label="Copy this strategy" done="Strategy copied" getText={() => formatStrategy(r, { leverName: t.levers[r.lever] || r.lever, docTitle: meta.title })} />

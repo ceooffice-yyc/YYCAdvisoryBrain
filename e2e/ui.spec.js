@@ -689,7 +689,7 @@ test('UI-04 desktop: the left panel stays fixed in view while a long page scroll
   await page.setViewportSize({ width: 1280, height: 700 });
   await longLibrary(page);
   await page.goto('/'); await page.locator('.yyc-doc').first().waitFor();
-  const side = () => page.evaluate(() => { const e = document.querySelector('.yyc-sidebar'), r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight, scrolled: Math.round(scrollY), top_css: getComputedStyle(e).top }; });
+  const side = () => page.evaluate(() => { const e = document.querySelector('.yyc-sidebar'), r = e.getBoundingClientRect(); return { top: Math.round(r.top) || 0, bottom: Math.round(r.bottom), vh: innerHeight, scrolled: Math.round(scrollY), top_css: getComputedStyle(e).top }; });
   expect((await side()).top_css).toBe('0px'); // a sticky panel needs a "top" to stick to
   for (const y of [400, 1500, 99999]) {
     await page.evaluate((to) => window.scrollTo(0, to), y);

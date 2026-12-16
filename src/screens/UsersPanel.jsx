@@ -123,7 +123,7 @@ export function UsersPanel({ flash, setConfirm }) {
   };
 
   return (
-    <div>
+    <div className="yyc-fab-space">
       {shown && <TempPasswordModal info={shown} onClose={() => setShown(null)} />}
       {creating && <CreateAccountModal emailInvites={emailInvites} onSubmit={createPerson} onClose={() => setCreating(false)} />}
       <div className="yyc-section-head">
@@ -131,11 +131,9 @@ export function UsersPanel({ flash, setConfirm }) {
           <h1 className="yyc-section-title">Users</h1>
           <div className="yyc-section-sub">Approve access requests or create accounts. Nobody can register on their own.</div>
         </div>
-        <div className="yyc-head-actions">
-          <button className="yyc-btn-primary yyc-iconify" onClick={() => setCreating(true)} title="Create account">
-            <Icon name="plus" size={16} /> <span className="yyc-btn-label">Create account</span>
-          </button>
-        </div>
+        <button type="button" className="yyc-btn-primary yyc-fab" onClick={() => setCreating(true)}>
+          <Icon name="plus" size={16} /> Create account
+        </button>
       </div>
       {schemaMissing && <div role="alert" style={{ ...S.card, padding: "12px 16px", marginBottom: 12, borderColor: P.gold, background: P.goldSoft, fontSize: 13.5, lineHeight: 1.55 }}><b>The database needs one update.</b> People cannot send access requests until you paste the latest <code>supabase/schema.sql</code> into Supabase → SQL Editor and run it (it is safe to run again).</div>}
 

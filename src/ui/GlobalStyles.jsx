@@ -58,8 +58,8 @@ export function GlobalStyles() {
       .yyc-topbar-actions .yyc-lang { width: 84px; }
       .yyc-content { flex: 1; padding: 26px 28px; max-width: 1360px; width: 100%; margin: 0 auto; }
       .yyc-fade { animation: yycFadeUp .3s ease-out; } /* replays whenever a hidden panel is shown again (display none → block) */
-      @media (min-width: 900px) { .yyc-content { padding: 30px 36px; } }
-      @media (max-width: 899px) { .yyc-content { padding: 18px 16px 90px; } }
+      @media (min-width: 900px) { .yyc-content { padding: 20px 28px; } }
+      @media (max-width: 899px) { .yyc-content { padding: 12px 12px 90px; } }
       @keyframes yycFadeUp { from { transform: translateY(8px); } to { transform: translateY(0); } }
       @keyframes yycPopIn { from { transform: scale(.97); } to { transform: scale(1); } }
       @keyframes yycFade { from { opacity: 0; } to { opacity: 1; } }
@@ -75,11 +75,10 @@ export function GlobalStyles() {
       .yyc-botnav-item .yyc-nav-badge { position: absolute; top: 2px; right: 18%; margin: 0; min-width: 20px; padding: 1px 6px; }
       .yyc-botnav-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .yyc-botnav-item.is-active { color: ${P.crimsonText}; background: ${P.crimsonSoft}; }
-      .yyc-section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid ${P.line}; }
+      .yyc-section-head { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid ${P.line}; }
       .yyc-section-head > div:first-child { min-width: 0; flex: 1 1 320px; }
-      .yyc-section-title { position: relative; margin: 0; padding-left: 18px; font-size: clamp(1.625rem, 1.2rem + 1.7vw, 2.375rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; color: ${P.title}; text-wrap: balance; overflow-wrap: anywhere; }
-      .yyc-section-title::before { content: ""; position: absolute; left: 0; top: 0.1em; bottom: 0.1em; width: 6px; border-radius: 999px; background: linear-gradient(180deg, ${P.crimson} 0%, ${P.maroon} 55%, ${P.gold} 100%); }
-      .yyc-section-sub { color: ${P.sub}; font-size: 15px; margin-top: 10px; padding-left: 18px; line-height: 1.55; max-width: min(100%, 90ch); }
+      .yyc-section-title { margin: 0; font-size: clamp(1.3rem, 1.1rem + .7vw, 1.65rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; color: ${P.title}; text-wrap: balance; overflow-wrap: anywhere; }
+      .yyc-section-sub { color: ${P.sub}; font-size: 13.5px; margin-top: 3px; line-height: 1.5; max-width: min(100%, 90ch); }
       .yyc-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 20px; }
       .yyc-stat { position: relative; background: ${P.card}; border: 1px solid ${P.line}; border-radius: 14px; padding: 16px 18px; box-shadow: ${P.s1}; overflow: hidden; }
       .yyc-stat::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: ${P.crimson}; }
@@ -448,6 +447,12 @@ export function GlobalStyles() {
       .yyc-modal::-webkit-scrollbar { display: none; }
       .yyc-modal { scrollbar-width: none; -ms-overflow-style: none; }
       .yyc-modal-head { padding: 20px 26px; border-bottom: 2px solid ${P.crimson}; background: ${P.card}; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+      /* the main action of a screen, floating at the bottom right: above the page, under pop-ups (55) and messages (70). The space keeps the last row clear of it. */
+      .yyc-fab-space { padding-bottom: 72px; }
+      .yyc-btn-primary.yyc-fab { position: fixed; right: 24px; bottom: 24px; z-index: 40; min-height: 48px; padding: 12px 20px; box-shadow: ${P.s3}; }
+      @media (max-width: 899px) { .yyc-btn-primary.yyc-fab { right: 14px; bottom: calc(78px + env(safe-area-inset-bottom)); } }
+      /* the link from a strategy to its section, as a button */
+      .yyc-section-btn { max-width: 100%; text-align: left; }
       .yyc-toasts { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
       .yyc-toast { pointer-events: auto; background: var(--toast-bg); color: var(--toast-ink); padding: 12px 22px; font-size: 13px; font-weight: 600; border-radius: 11px; box-shadow: ${P.s3}; display: inline-flex; align-items: center; gap: 10px; animation: yycToastIn .26s cubic-bezier(.2,.8,.3,1.1) both; font-family: inherit; }
       .yyc-toast.is-leaving { animation: yycToastOut .22s ease-in forwards; pointer-events: none; }
@@ -594,7 +599,7 @@ export function GlobalStyles() {
         .yyc-topbar { padding: 10px 14px; }
         .yyc-topbar .yyc-brand-mark { width: 38px; height: 38px; border-radius: 11px; }
         .yyc-topbar .yyc-brand-sub { display: none; }
-        .yyc-section-head { margin-bottom: 18px; padding-bottom: 14px; }
+        .yyc-section-head { margin-bottom: 12px; padding-bottom: 10px; }
         .yyc-section-head > .yyc-btn-primary, .yyc-section-head > .yyc-btn-secondary { flex: 1 1 auto; }
         .yyc-btn-primary, .yyc-btn-secondary { min-height: 44px; }
         .yyc-input, .yyc-filter-select, .yyc-chat-input { min-height: 46px; font-size: 16px; }
@@ -603,7 +608,7 @@ export function GlobalStyles() {
         .yyc-icon-btn { width: 44px; height: 44px; border-radius: 10px; }
         .yyc-admin-btn { min-height: 44px; min-width: 44px; }
         .yyc-profile-compact { min-height: 44px; min-width: 44px; justify-content: center; }
-        .yyc-chip-row { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 6px; }
+        .yyc-chip-row { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 -12px; padding: 2px 12px 6px; }
         .yyc-chip-row::-webkit-scrollbar { display: none; }
         .yyc-chip-row > * { flex-shrink: 0; }
         /* a soft fade on the side where more chips are hidden (src/ui/useChipRow.js sets has-more / has-less), so people know the row scrolls */

@@ -331,7 +331,6 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
       <div className="yyc-section-head">
         <div>
           <h1 className="yyc-section-title">{t.tabs.chat}</h1>
-          <div className="yyc-section-sub">{t.chatIntro}</div>
         </div>
         {msgs.length > 0 && (
           <button className="yyc-btn-secondary" onClick={clearChat} style={{ padding: "8px 14px" }}>{t.clearChat}</button>
