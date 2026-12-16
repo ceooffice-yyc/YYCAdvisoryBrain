@@ -474,14 +474,30 @@ export function GlobalStyles() {
       .yyc-ppl-menuwrap { position: relative; justify-self: end; }
       .yyc-ppl-more { width: 34px; height: 34px; border-radius: 50%; border: 1px solid ${P.lineDark}; background: ${P.card}; color: ${P.sub}; display: grid; place-items: center; cursor: pointer; padding: 0; }
       .yyc-ppl-more:hover, .yyc-ppl-more[aria-expanded="true"] { background: ${P.wash}; border-color: ${P.ink}; color: ${P.ink}; }
-      .yyc-ppl-menu { position: absolute; right: 0; top: 40px; z-index: 20; width: 250px; background: ${P.card}; border: 1px solid ${P.line}; border-radius: 12px; box-shadow: ${P.s3}; padding: 6px; }
+      .yyc-ppl-menu { position: absolute; right: 0; top: 40px; z-index: 20; width: max-content; min-width: 230px; max-width: 92vw; background: ${P.card}; border: 1px solid ${P.line}; border-radius: 12px; box-shadow: ${P.s3}; padding: 6px; }
       .yyc-ppl-menu.is-up { top: auto; bottom: 40px; }
       .yyc-ppl-menu button { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: ${P.ink}; padding: 0 10px; height: 40px; border-radius: 8px; cursor: pointer; text-align: left; }
       .yyc-ppl-menu button:hover, .yyc-ppl-menu button:focus-visible { background: ${P.wash}; }
       .yyc-ppl-menu button.is-danger { color: ${P.redText}; }
       .yyc-ppl-menu button.is-danger:hover, .yyc-ppl-menu button.is-danger:focus-visible { background: ${P.redSoft}; }
       .yyc-ppl-menu hr { border: 0; border-top: 1px solid ${P.line}; margin: 5px 4px; }
+      /* the buttons of this screen: the same height and shape as the role dropdown and the status label beside them */
+      .yyc-ppl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid ${P.lineDark}; background: ${P.card}; color: ${P.sub}; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+      .yyc-ppl-btn:hover { background: ${P.wash}; border-color: ${P.ink}; color: ${P.ink}; }
+      .yyc-ppl-btn.is-primary { background: ${P.crimson}; border-color: ${P.crimson}; color: var(--on-fill); }
+      .yyc-ppl-btn.is-primary:hover { background: ${P.crimsonDark}; border-color: ${P.crimsonDark}; color: var(--on-fill); }
+      .yyc-ppl-btn.is-reject { border-color: ${P.red}; color: ${P.redText}; }
+      .yyc-ppl-btn.is-reject:hover { background: ${P.redSoft}; border-color: ${P.red}; color: ${P.redText}; }
+      /* Users > Requests: who asked | the role to give | Approve, Reject and (with email invites) the other way to approve */
+      .yyc-req-row { display: grid; grid-template-columns: minmax(0, 1fr) 140px auto; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid ${P.line}; }
+      .yyc-req-act { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+      @media (max-width: 899px) { .yyc-ppl-btn { height: 42px; } }
       @container (max-width: 640px) {
+        .yyc-req-row { grid-template-columns: 1fr; gap: 10px; }
+        .yyc-req-role { justify-self: start; }
+        .yyc-req-act { justify-content: stretch; }
+        .yyc-req-act .yyc-ppl-btn { flex: 1; height: 42px; }
+        .yyc-req-act .yyc-ppl-menuwrap { flex: none; }
         .yyc-ppl-head { display: none; }
         .yyc-ppl-row { grid-template-columns: auto 1fr 44px; grid-template-areas: "who who act" "role status status"; gap: 10px 8px; padding: 14px; }
         .yyc-ppl-who { grid-area: who; } .yyc-ppl-c-role { grid-area: role; justify-self: start; } .yyc-ppl-c-status { grid-area: status; justify-self: start; } .yyc-ppl-menuwrap { grid-area: act; }

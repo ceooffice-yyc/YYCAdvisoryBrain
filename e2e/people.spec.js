@@ -13,7 +13,12 @@ const PEOPLE = [
   { id: 'u6', email: 'kevin.wong@yyc-example.test', role: 'viewer', accepted: true, disabled: true, lastSignInAt: '2026-12-02T03:30:00Z' },
 ];
 
-async function open(page, size, { emailInvites = false } = {}) {
+const REQUESTS = [
+  { id: 'q1', email: 'new.person@yyc-example.test', name: 'New Person', status: 'pending', requested_at: '2026-12-14T02:00:00Z', note: 'Joining the audit team next week.' },
+  { id: 'q2', email: 'second.one.with.a.rather.long.address@yyc-example.test', name: 'Second Person', status: 'pending', requested_at: '2026-12-15T02:00:00Z', hasPassword: true },
+];
+
+async function open(page, size, { emailInvites = false, requests = [] } = {}) {
   await page.setViewportSize(size);
   await signedInAs(page);
   const sent = [];
@@ -21,9 +26,9 @@ async function open(page, size, { emailInvites = false } = {}) {
     if (route.request().method() !== 'POST') return route.fallback();
     const body = route.request().postDataJSON() || {};
     if (body.op === 'users_list') return route.fulfill({ json: { users: PEOPLE, emailInvites } });
-    if (body.op === 'requests_list') return route.fulfill({ json: { requests: [], schemaMissing: false } });
+    if (body.op === 'requests_list') return route.fulfill({ json: { requests, schemaMissing: false } });
     if (body.op === 'account_events') return route.fulfill({ json: { events: [], retentionDays: 365 } });
-    if (['user_set_role', 'user_set_disabled', 'user_temp_password', 'user_send_reset'].includes(body.op)) { sent.push(body); return route.fulfill({ json: body.op === 'user_temp_password' ? { email: 'x', password: 'abcd-efgh-jkmn-pqrs' } : {} }); }
+    if (['user_set_role', 'user_set_disabled', 'user_temp_password', 'user_send_reset', 'request_decide', 'requests_reject_all'].includes(body.op)) { sent.push(body); return route.fulfill({ json: body.op === 'user_temp_password' ? { email: 'x', password: 'abcd-efgh-jkmn-pqrs' } : {} }); }
     return route.fallback();
   });
   await page.goto('/');
@@ -140,6 +145,75 @@ for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 667 }]) 
   test(`PEO-05 ${size.width}px: nothing fails the accessibility scan in either theme, with a menu open`, async ({ page }) => {
     await open(page, size);
     await more(page, 'daniel.lim@yyc-example.test').click();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const theme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: theme });
+      const scan = await new AxeBuilder({ page }).include('#users-panel').analyze();
+      expect(scan.violations.map((v) => `${v.id}: ${v.nodes.length}`), theme).toEqual([]);
+    }
+  });
+}
+
+const goRequests = (page) => page.getByRole('tab', { name: /^Requests/ }).click();
+const reqRow = (page, email) => page.locator('.yyc-req-row').filter({ hasText: email });
+
+for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 667 }]) {
+  test(`PEO-06 ${size.width}px: a request has its role, Approve and Reject in one tidy row, and Approve sends the chosen role`, async ({ page }) => {
+    const sent = await open(page, size, { requests: REQUESTS });
+    await goRequests(page);
+    await expect(page.locator('.yyc-req-row')).toHaveCount(2);
+    const r = reqRow(page, 'new.person@');
+    await expect(r.getByText('Joining the audit team next week.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^More ways to approve/ })).toHaveCount(0); // one way in: no menu
+    // the role, Approve and Reject are the same height (a touch target on a phone), and the page does not scroll sideways
+    const heights = await Promise.all([r.locator('.yyc-ppl-role'), r.getByRole('button', { name: 'Approve New Person' }), r.getByRole('button', { name: 'Reject New Person' })].map(async (l) => (await l.boundingBox()).height));
+    if (size.width > 900) expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+    else for (const h of heights.slice(1)) expect(h).toBeGreaterThanOrEqual(40);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+    const a = await r.getByRole('button', { name: 'Approve New Person' }).boundingBox();
+    const b = await r.getByRole('button', { name: 'Reject New Person' }).boundingBox();
+    expect(a.x + a.width).toBeLessThanOrEqual(size.width);
+    expect(b.x + b.width).toBeLessThanOrEqual(size.width);
+
+    await r.getByLabel('Role for new.person@yyc-example.test').selectOption('editor');
+    await r.getByRole('button', { name: 'Approve New Person' }).click();
+    await expect(page.getByText('Approve New Person?')).toBeVisible();
+    await page.getByRole('button', { name: 'Approve and create account', exact: true }).click();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toMatchObject({ op: 'request_decide', id: 'q1', decision: 'approve', role: 'editor', mode: 'password' });
+  });
+
+  test(`PEO-07 ${size.width}px: with email invites the usual way is Approve and invite, and the other way is in a menu; Reject asks first`, async ({ page }) => {
+    const sent = await open(page, size, { emailInvites: true, requests: REQUESTS });
+    await goRequests(page);
+    const r = reqRow(page, 'new.person@');
+    await r.getByRole('button', { name: 'Approve and invite New Person' }).click();
+    await page.getByRole('button', { name: 'Approve and invite', exact: true }).click();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toMatchObject({ op: 'request_decide', id: 'q1', decision: 'approve', role: 'viewer', mode: 'email' });
+
+    await r.getByRole('button', { name: 'More ways to approve New Person' }).click();
+    await expect(page.getByRole('menuitem')).toHaveText([/Approve with a temporary password/]);
+    await page.getByRole('menuitem').click();
+    await page.getByRole('button', { name: 'Approve and create account', exact: true }).click();
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1]).toMatchObject({ id: 'q1', decision: 'approve', mode: 'password' });
+
+    await reqRow(page, 'second.one').getByRole('button', { name: 'Reject Second Person' }).click();
+    await expect(page.getByText('Reject Second Person?')).toBeVisible();
+    await page.getByRole('button', { name: 'Reject', exact: true }).click();
+    await expect.poll(() => sent.length).toBe(3);
+    expect(sent[2]).toMatchObject({ id: 'q2', decision: 'reject' });
+    await page.getByRole('button', { name: 'Reject all' }).click();
+    await page.getByRole('button', { name: 'Reject all', exact: true }).last().click();
+    await expect.poll(() => sent.length).toBe(4);
+    expect(sent[3].op).toBe('requests_reject_all');
+  });
+
+  test(`PEO-08 ${size.width}px: the Requests tab passes the accessibility scan in both themes, with the menu open`, async ({ page }) => {
+    await open(page, size, { emailInvites: true, requests: REQUESTS });
+    await goRequests(page);
+    await page.getByRole('button', { name: 'More ways to approve New Person' }).click();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     for (const theme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: theme });

@@ -29,9 +29,10 @@ function TempPasswordModal({ info, onClose }) {
   );
 }
 
-/* The "⋯" menu at the end of a person's row: the actions that are rare or risky, so they are not a button on every row.
-   Opens with the first item focused; Up/Down move, Escape closes and gives the focus back, a click elsewhere closes. */
-function RowMenu({ u, up, emailInvites, onReset, onTemp, onToggle }) {
+/* The "⋯" menu at the end of a row: the actions that are rare or risky, so they are not a button on every row.
+   items: [{ icon, text, danger, run }] with "-" for a divider. Opens with the first item focused; Up/Down move, Escape closes and gives
+   the focus back, a click elsewhere closes. */
+function ActionMenu({ label, up, items }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef(null);
   const trigger = useRef(null);
@@ -44,27 +45,23 @@ function RowMenu({ u, up, emailInvites, onReset, onTemp, onToggle }) {
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("touchstart", away); };
   }, [open]);
   const key = (e) => {
-    const items = [...wrap.current.querySelectorAll('[role="menuitem"]')];
-    const i = items.indexOf(document.activeElement);
+    const els = [...wrap.current.querySelectorAll('[role="menuitem"]')];
+    const i = els.indexOf(document.activeElement);
     if (e.key === "Escape") { e.preventDefault(); setOpen(false); trigger.current?.focus(); }
-    else if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length]?.focus(); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); items[(i + items.length - 1) % items.length]?.focus(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); els[(i + 1) % els.length]?.focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); els[(i + els.length - 1) % els.length]?.focus(); }
     else if (e.key === "Tab") setOpen(false);
   };
-  const pick = (fn) => { setOpen(false); fn(u); };
   return (
     <div className="yyc-ppl-menuwrap" ref={wrap}>
-      <button ref={trigger} type="button" className="yyc-ppl-more" aria-label={`Actions for ${u.email}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((x) => !x)}>
+      <button ref={trigger} type="button" className="yyc-ppl-more" aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((x) => !x)}>
         <Icon name="more" size={18} />
       </button>
       {open && (
-        <div className={`yyc-ppl-menu ${up ? "is-up" : ""}`} role="menu" aria-label={`Actions for ${u.email}`} onKeyDown={key}>
-          {emailInvites && <button type="button" role="menuitem" onClick={() => pick(onReset)}><Icon name="mail" size={16} /> Send reset email</button>}
-          <button type="button" role="menuitem" onClick={() => pick(onTemp)}><Icon name="key" size={16} /> Set temporary password</button>
-          <hr />
-          {u.disabled
-            ? <button type="button" role="menuitem" onClick={() => pick(onToggle)}><Icon name="checkCircle" size={16} /> Enable account</button>
-            : <button type="button" role="menuitem" className="is-danger" onClick={() => pick(onToggle)}><Icon name="ban" size={16} /> Disable account</button>}
+        <div className={`yyc-ppl-menu ${up ? "is-up" : ""}`} role="menu" aria-label={label} onKeyDown={key}>
+          {items.map((it, i) => (it === "-"
+            ? <hr key={i} />
+            : <button key={i} type="button" role="menuitem" className={it.danger ? "is-danger" : ""} onClick={() => { setOpen(false); it.run(); }}><Icon name={it.icon} size={16} /> {it.text}</button>))}
         </div>
       )}
     </div>
@@ -154,7 +151,6 @@ export function UsersPanel({ flash, setConfirm }) {
   const people = users.filter((u) => !u.pending); // someone waiting for approval is a request, not a person yet
   const chip = (text, bg, fg) => <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: bg, color: fg, whiteSpace: "nowrap" }}>{text}</span>;
   const when = (x) => (x ? new Date(x).toLocaleString("en-MY") : "never");
-  const small = { padding: "5px 10px", fontSize: 12 };
   /* A short label (the full sentence is the tooltip). Its wording differs from the "Set temporary password" action on purpose. */
   const statusBadge = (u) => {
     const [text, tone, full] = u.disabled ? ["Disabled", "off", "This account is disabled"] : u.mustChange ? ["Password not changed", "warn", "Temporary password, not changed yet"] : !u.accepted ? ["Invite not opened", "warn", "Invited, not opened yet"] : ["Active", "ok", "Active"];
@@ -166,17 +162,25 @@ export function UsersPanel({ flash, setConfirm }) {
     const r = roleName[u.role] ? u.role : "viewer";
     if (u.id === meId) return <span className={`yyc-ppl-role is-${r} is-fixed`}>{roleName[r]}</span>;
     if (u.roleLocked) return <span className={`yyc-ppl-role is-${r} is-fixed`} title="This admin is set in the server settings (ADMIN_EMAILS)"><Icon name="lock" size={14} /> {roleName[r]}</span>;
-    return (
-      <span className={`yyc-ppl-role is-${r}`}>
-        <select aria-label={`Role for ${u.email}`} value={r} onChange={(e) => changeRole(u, e.target.value)}>
-          <option value="viewer">Viewer</option>
-          <option value="editor">Editor</option>
-          <option value="admin">Admin</option>
-        </select>
-        <span className="yyc-ppl-caret"><Icon name="chevronDown" size={14} /></span>
-      </span>
-    );
+    return roleDropdown(r, `Role for ${u.email}`, (next) => changeRole(u, next));
   };
+  const roleDropdown = (value, label, onPick) => (
+    <span className={`yyc-ppl-role is-${value}`}>
+      <select aria-label={label} value={value} onChange={(e) => onPick(e.target.value)}>
+        <option value="viewer">Viewer</option>
+        <option value="editor">Editor</option>
+        <option value="admin">Admin</option>
+      </select>
+      <span className="yyc-ppl-caret"><Icon name="chevronDown" size={14} /></span>
+    </span>
+  );
+  /* what is behind a person's "⋯" menu */
+  const personActions = (u) => [
+    ...(emailInvites ? [{ icon: "mail", text: "Send reset email", run: () => resetByEmail(u) }] : []),
+    { icon: "key", text: "Set temporary password", run: () => tempPassword(u) },
+    "-",
+    u.disabled ? { icon: "checkCircle", text: "Enable account", run: () => toggleDisabled(u) } : { icon: "ban", text: "Disable account", danger: true, run: () => toggleDisabled(u) },
+  ];
 
   const TABS = [
     { id: "people", label: "People", count: people.length },
@@ -216,25 +220,31 @@ export function UsersPanel({ flash, setConfirm }) {
       <div id="users-panel" role="tabpanel" aria-labelledby={`users-tab-${tab}`}>
         {tab === "requests" && (
           <div style={{ ...S.card, padding: 18, marginBottom: 16 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 10 }}><div style={{ fontWeight: 750 }}>Access requests {pending.length ? <span style={{ marginLeft: 6 }}>{chip(`${pending.length} waiting`, P.goldSoft, P.goldText)}</span> : null}</div>{pending.length > 1 && <button className="yyc-btn-secondary" style={{ padding: "5px 10px", fontSize: 12, borderColor: P.red, color: P.redText }} onClick={rejectAll}>Reject all</button>}</div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 10 }}><div style={{ fontWeight: 750 }}>Access requests {pending.length ? <span style={{ marginLeft: 6 }}>{chip(`${pending.length} waiting`, P.goldSoft, P.goldText)}</span> : null}</div>{pending.length > 1 && <button type="button" className="yyc-ppl-btn is-reject" onClick={rejectAll}>Reject all</button>}</div>
             {pending.length === 0 && <div style={{ fontSize: 13, color: P.sub }}>No requests are waiting.</div>}
-            {pending.map((r) => (
-              <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 0", borderTop: `1px solid ${P.line}` }}>
-                <div style={{ flex: 1, minWidth: 220 }}>
-                  <div style={{ fontSize: 14, fontWeight: 650 }}>{r.name} <span style={{ fontWeight: 500, color: P.sub }}>· {r.email}</span></div>
-                  {r.note && <div style={{ fontSize: 12.5, color: P.sub, marginTop: 2, lineHeight: 1.45 }}>{r.note}</div>}
-                  <div style={{ fontSize: 11.5, color: P.faint, marginTop: 2 }}>asked {when(r.requested_at)}{r.hasPassword ? " · chose their own password" : ""}</div>
-                </div>
-                <select className="yyc-input" aria-label={`Role for ${r.email}`} value={reqRole[r.id] || "viewer"} onChange={(e) => setReqRole({ ...reqRole, [r.id]: e.target.value })} style={{ width: 110, padding: "6px 8px", fontSize: 13 }}>
-                  <option value="viewer">Viewer</option>
-                  <option value="editor">Editor</option>
-                  <option value="admin">Admin</option>
-                </select>
-                {emailInvites && <button className="yyc-btn-primary" style={small} onClick={() => decide(r, "approve", "email")}>Approve (email invite)</button>}
-                <button className={emailInvites ? "yyc-btn-secondary" : "yyc-btn-primary"} style={small} onClick={() => decide(r, "approve", "password")}>{emailInvites ? "Approve (temporary password)" : "Approve"}</button>
-                <button className="yyc-btn-secondary" style={{ ...small, borderColor: P.red, color: P.redText }} onClick={() => decide(r, "reject")}>Reject</button>
-              </div>
-            ))}
+            <div className="yyc-ppl">
+              {pending.map((r) => {
+                const rl = reqRole[r.id] || "viewer";
+                const who = r.name || r.email;
+                const main = emailInvites ? "email" : "password"; // the usual way in; the other is in the menu
+                const mainText = emailInvites ? "Approve and invite" : "Approve";
+                return (
+                  <div key={r.id} className="yyc-req-row">
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 14, fontWeight: 650, overflowWrap: "anywhere" }}>{r.name} <span style={{ fontWeight: 500, color: P.sub }}>· {r.email}</span></div>
+                      {r.note && <div style={{ fontSize: 12.5, color: P.sub, marginTop: 2, lineHeight: 1.45 }}>{r.note}</div>}
+                      <div style={{ fontSize: 12, color: P.faint, marginTop: 2 }}>asked {when(r.requested_at)}{r.hasPassword ? " · chose their own password" : ""}</div>
+                    </div>
+                    <div className="yyc-req-role">{roleDropdown(rl, `Role for ${r.email}`, (next) => setReqRole({ ...reqRole, [r.id]: next }))}</div>
+                    <div className="yyc-req-act">
+                      <button type="button" className="yyc-ppl-btn is-primary" aria-label={`${mainText} ${who}`} onClick={() => decide(r, "approve", main)}>{mainText}</button>
+                      <button type="button" className="yyc-ppl-btn is-reject" aria-label={`Reject ${who}`} onClick={() => decide(r, "reject")}>Reject</button>
+                      {emailInvites && <ActionMenu label={`More ways to approve ${who}`} items={[{ icon: "key", text: "Approve with a temporary password", run: () => decide(r, "approve", "password") }]} />}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -254,7 +264,7 @@ export function UsersPanel({ flash, setConfirm }) {
                   </div>
                   <div className="yyc-ppl-c-role">{roleControl(u)}</div>
                   <div className="yyc-ppl-c-status">{statusBadge(u)}</div>
-                  {u.id !== meId ? <RowMenu u={u} up={people.length > 3 && i >= people.length - 2} emailInvites={emailInvites} onReset={resetByEmail} onTemp={tempPassword} onToggle={toggleDisabled} /> : null}
+                  {u.id !== meId ? <ActionMenu label={`Actions for ${u.email}`} up={people.length > 3 && i >= people.length - 2} items={personActions(u)} /> : null}
                 </div>
               ))}
             </div>
