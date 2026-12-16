@@ -18,16 +18,25 @@ const REQUESTS = [
   { id: 'q2', email: 'second.one.with.a.rather.long.address@yyc-example.test', name: 'Second Person', status: 'pending', requested_at: '2026-12-15T02:00:00Z', hasPassword: true },
 ];
 
-async function open(page, size, { emailInvites = false, requests = [] } = {}) {
+async function open(page, size, { emailInvites = false, requests = [], extra = [] } = {}) {
   await page.setViewportSize(size);
+  await page.clock.setFixedTime(new Date('2026-12-16T12:00:00Z')); // "2 hours ago" must not depend on today's date
   await signedInAs(page);
   const sent = [];
+  const people = [...PEOPLE, ...extra].map((p) => ({ ...p })); // the stand-in server remembers a role change
+  sent.hold = false; // set to true to keep the next role change waiting; sent.release() then lets it finish
   await page.route('**/api/db', async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     const body = route.request().postDataJSON() || {};
-    if (body.op === 'users_list') return route.fulfill({ json: { users: PEOPLE, emailInvites } });
+    if (body.op === 'users_list') return route.fulfill({ json: { users: people, emailInvites } });
     if (body.op === 'requests_list') return route.fulfill({ json: { requests, schemaMissing: false } });
     if (body.op === 'account_events') return route.fulfill({ json: { events: [], retentionDays: 365 } });
+    if (body.op === 'user_set_role') {
+      sent.push(body);
+      if (sent.hold) await new Promise((resolve) => { sent.release = resolve; });
+      people.find((p) => p.id === body.id).role = body.role;
+      return route.fulfill({ json: {} });
+    }
     if (['user_set_role', 'user_set_disabled', 'user_temp_password', 'user_send_reset', 'request_decide', 'requests_reject_all'].includes(body.op)) { sent.push(body); return route.fulfill({ json: body.op === 'user_temp_password' ? { email: 'x', password: 'abcd-efgh-jkmn-pqrs' } : {} }); }
     return route.fallback();
   });
@@ -35,7 +44,7 @@ async function open(page, size, { emailInvites = false, requests = [] } = {}) {
   await page.locator('.yyc-doc').first().waitFor({ timeout: 15_000 });
   await page.locator('.yyc-botnav-item:visible, .yyc-nav-item:visible').filter({ hasText: 'Users' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('.yyc-ppl-row:not(.yyc-ppl-head)')).toHaveCount(PEOPLE.length);
+  await expect(page.locator('.yyc-ppl-row:not(.yyc-ppl-head)')).toHaveCount(PEOPLE.length + extra.length);
   return sent;
 }
 const row = (page, email) => page.locator('.yyc-ppl-row').filter({ hasText: email });
@@ -222,3 +231,120 @@ for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 667 }]) 
     }
   });
 }
+
+test('PEO-09 while a role change is being saved, that person\'s dropdown is locked and shows the new role, then it unlocks', async ({ page }) => {
+  const sent = await open(page, { width: 1280, height: 800 });
+  sent.hold = true;
+  const pick = row(page, 'daniel.lim').getByLabel('Role for daniel.lim@yyc-example.test');
+  await expect(pick).toBeEnabled();
+  await pick.selectOption('editor');
+  await page.getByRole('button', { name: 'Make editor' }).click();
+  await expect.poll(() => sent.length).toBe(1); // the server has the request and has not answered
+  await expect(pick).toBeDisabled();
+  await expect(pick).toHaveValue('editor'); // it shows what is being saved, not the old role
+  await expect(row(page, 'sarah.tan').getByLabel('Role for sarah.tan@yyc-example.test')).toBeEnabled(); // only that person is locked
+  sent.release();
+  await expect(pick).toBeEnabled();
+  await expect(pick).toHaveValue('editor');
+  await expect(page.getByText('Role changed')).toBeVisible();
+});
+
+test('PEO-10 if the change fails, the dropdown unlocks and goes back to the role they had', async ({ page }) => {
+  const sent = await open(page, { width: 1280, height: 800 });
+  await page.route('**/api/db', async (route) => {
+    if (route.request().method() === 'POST' && (route.request().postDataJSON() || {}).op === 'user_set_role') return route.fulfill({ status: 500, json: { error: 'The database is busy.' } });
+    return route.fallback();
+  });
+  const pick = row(page, 'daniel.lim').getByLabel('Role for daniel.lim@yyc-example.test');
+  await pick.selectOption('editor');
+  await page.getByRole('button', { name: 'Make editor' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'The database is busy.' })).toBeVisible();
+  await expect(pick).toBeEnabled();
+  await expect(pick).toHaveValue('viewer');
+  expect(sent.length).toBe(0);
+});
+
+const STRESS = [
+  { id: 'u7', email: 'a.very.long.email.address.for.the.finance.team.lead.who.joined.last.week@yyc-advisors-holdings-sdn-bhd.example.com', role: 'editor', accepted: true, lastSignInAt: '2026-12-11T01:00:00Z' },
+  { id: 'u8', email: 'new.hire@yyc-example.test', role: 'viewer', accepted: true, mustChange: true },
+];
+
+test('PEO-11 the tiles count the people, and the tiles, chips and search narrow the list down', async ({ page }) => {
+  await open(page, { width: 1280, height: 800 });
+  const tile = (name) => page.locator('.yyc-ppl-tile').filter({ hasText: name });
+  await expect(tile('People').locator('b')).toHaveText('6');
+  await expect(tile('Admins').locator('b')).toHaveText('2');
+  await expect(tile('Editors').locator('b')).toHaveText('1');
+  await expect(tile('Need attention').locator('b')).toHaveText('2'); // the unopened invite and the unchanged temporary password; a disabled account is not "needing attention"
+  const rows = page.locator('.yyc-ppl-row:not(.yyc-ppl-head)');
+  await expect(page.getByText('Showing 6 of 6')).toBeVisible();
+
+  await tile('Need attention').click();
+  await expect(tile('Need attention')).toHaveAttribute('aria-pressed', 'true');
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByText('Showing 2 of 6')).toBeVisible();
+  await tile('Need attention').click(); // clicking it again lets go of the filter
+  await expect(rows).toHaveCount(6);
+
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: /^Viewers/ }).click();
+  await expect(rows).toHaveCount(3);
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: /^All/ }).click();
+
+  const search = page.getByRole('searchbox', { name: 'Search people' });
+  await search.fill('  SARAH ');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('sarah.tan@yyc-example.test');
+  await search.fill('nobody-called-this');
+  await expect(rows).toHaveCount(0);
+  await expect(page.getByText('Nobody matches.')).toBeVisible();
+  await page.getByRole('button', { name: 'Show everyone' }).click();
+  await expect(rows).toHaveCount(6);
+  await expect(search).toHaveValue('');
+});
+
+test('PEO-12 the Role, Status and Last active cells are fixed: every tag is the same size and the columns line up, even with a very long email', async ({ page }) => {
+  await open(page, { width: 1280, height: 800 }, { extra: STRESS });
+  const boxes = async (sel) => (await page.locator(sel).evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), w: Math.round(r.width) }; })));
+  const roles = await boxes('.yyc-ppl-row:not(.yyc-ppl-head) .yyc-ppl-role');
+  const states = await boxes('.yyc-ppl-row:not(.yyc-ppl-head) .yyc-ppl-badge');
+  const seen = await boxes('.yyc-ppl-row:not(.yyc-ppl-head) .yyc-ppl-seen');
+  expect(new Set(roles.map((b) => b.w))).toEqual(new Set([136]));
+  expect(new Set(states.map((b) => b.w))).toEqual(new Set([200]));
+  expect(new Set(roles.map((b) => b.x)).size, 'the Role column').toBe(1);
+  expect(new Set(states.map((b) => b.x)).size, 'the Status column').toBe(1);
+  expect(new Set(seen.map((b) => b.x)).size, 'the Last active column').toBe(1);
+  // the long email wraps inside its own cell: it makes that row taller, and pushes nothing sideways
+  const long = row(page, 'a.very.long.email');
+  const normal = row(page, 'sarah.tan');
+  expect((await long.boundingBox()).height).toBeGreaterThan((await normal.boundingBox()).height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+  const email = await long.locator('.yyc-ppl-who > div').boundingBox();
+  const roleBox = await long.locator('.yyc-ppl-role').boundingBox();
+  expect(email.x + email.width).toBeLessThanOrEqual(roleBox.x);
+});
+
+test('PEO-13 375px: each person is a card, Role and Status are two equal halves of the same height, and Last active reads in words', async ({ page }) => {
+  await open(page, { width: 375, height: 667 }, { extra: STRESS });
+  for (const email of ['sarah.tan', 'daniel.lim', 'new.hire', 'kevin.wong']) {
+    const r = row(page, email);
+    const role = await r.locator('.yyc-ppl-role').boundingBox();
+    const state = await r.locator('.yyc-ppl-badge').boundingBox();
+    expect(Math.abs(role.width - state.width), email + ' width').toBeLessThanOrEqual(1);
+    expect(Math.abs(role.height - state.height), email + ' height').toBeLessThanOrEqual(1);
+    expect(Math.abs(role.y - state.y), email + ' top').toBeLessThanOrEqual(1);
+  }
+  await expect(row(page, 'sarah.tan').getByText('Last active')).toHaveCount(0); // the words come from the style, not the text: the cell itself still says when
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  expect(await page.locator('.yyc-ppl-head').evaluate((e) => getComputedStyle(e).display)).toBe('none'); // no table header in card form
+});
+
+test('PEO-14 "last active" is short words with the exact time as a tooltip; someone who never signed in says Never', async ({ page }) => {
+  await open(page, { width: 1280, height: 800 });
+  const seen = (email) => row(page, email).locator('.yyc-ppl-seen');
+  await expect(seen('a.long.email')).toHaveText('11 hours ago'); // 01:00 against a clock fixed at 12:00
+  await expect(seen('owner@')).toHaveText('Yesterday');
+  await expect(seen('kevin.wong')).toHaveText('2 weeks ago');
+  await expect(seen('daniel.lim')).toHaveText('Never');
+  await expect(seen('kevin.wong')).toHaveAttribute('title', /2\/12\/2026|12\/2\/2026|Dec/);
+  await expect(seen('daniel.lim')).toHaveAttribute('title', 'Has not signed in yet');
+});

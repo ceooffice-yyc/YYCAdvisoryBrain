@@ -451,26 +451,52 @@ export function GlobalStyles() {
       .yyc-fab-space { padding-bottom: 72px; }
       .yyc-btn-primary.yyc-fab { position: fixed; right: 24px; bottom: 24px; z-index: 40; min-height: 48px; padding: 12px 20px; box-shadow: ${P.s3}; }
       @media (max-width: 899px) { .yyc-btn-primary.yyc-fab { right: 14px; bottom: calc(78px + env(safe-area-inset-bottom)); } }
-      /* Users > People: one row per person. The role dropdown IS the role (colour coded); the status is a label of the same height; the rest is behind one menu.
-         The list is a size container, so the row turns into a card by the space it really has (not the screen width). */
+      /* Users > People: number tiles, a search with role chips, then one row per person. The Role, Status and Last active cells have FIXED widths, so every
+         tag is the same size and the columns line up; only the Person cell gives way (a long email wraps inside it). The list is a size container, so the
+         row turns into a card by the room it really has, not by the screen width. */
       .yyc-ppl { container-type: inline-size; }
-      .yyc-ppl-row { display: grid; grid-template-columns: minmax(0, 1fr) 140px 192px 40px; align-items: center; gap: 12px; padding: 11px 18px; border-top: 1px solid ${P.line}; }
-      .yyc-ppl-head { border-top: 0; padding-top: 2px; padding-bottom: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: ${P.faint}; }
+      .yyc-ppl-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+      .yyc-ppl-tile { text-align: left; font: inherit; cursor: pointer; background: ${P.card}; color: ${P.ink}; border: 1px solid ${P.line}; border-radius: 14px; padding: 12px 16px; box-shadow: ${P.s1}; }
+      .yyc-ppl-tile b { display: block; font-size: 1.55rem; line-height: 1.15; color: ${P.title}; font-variant-numeric: tabular-nums; }
+      .yyc-ppl-tile span { font-size: 12.5px; color: ${P.sub}; font-weight: 600; }
+      .yyc-ppl-tile:hover { border-color: ${P.lineDark}; }
+      .yyc-ppl-tile[aria-pressed="true"] { border-color: ${P.crimsonText}; box-shadow: ${P.focus}; }
+      .yyc-ppl-tile.is-attn { background: ${P.goldSoft}; border-color: ${P.gold}; }
+      .yyc-ppl-tile.is-attn b, .yyc-ppl-tile.is-attn span { color: ${P.goldText}; }
+      .yyc-ppl-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+      .yyc-ppl-search { position: relative; flex: 1 1 240px; min-width: 0; }
+      .yyc-ppl-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: ${P.faint}; pointer-events: none; }
+      .yyc-ppl-search input { width: 100%; height: 38px; border: 1px solid ${P.lineDark}; border-radius: 999px; background: ${P.card}; padding: 0 14px 0 36px; font: inherit; font-size: 13.5px; color: ${P.ink}; }
+      .yyc-ppl-search input:focus { outline: none; border-color: ${P.crimsonText}; box-shadow: ${P.focus}; }
+      .yyc-ppl-seg { display: inline-flex; border: 1px solid ${P.lineDark}; border-radius: 999px; padding: 3px; gap: 2px; background: ${P.card}; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+      .yyc-ppl-seg button { height: 30px; padding: 0 13px; border: 0; background: none; border-radius: 999px; font: inherit; font-size: 12.5px; font-weight: 700; color: ${P.sub}; cursor: pointer; white-space: nowrap; }
+      .yyc-ppl-seg button[aria-pressed="true"] { background: ${P.ink}; color: ${P.card}; }
+      .yyc-ppl-seg button i { font-style: normal; opacity: .7; margin-left: 5px; font-weight: 600; }
+      .yyc-ppl-row { display: grid; grid-template-columns: minmax(0, 1fr) 136px 200px 104px 40px; align-items: center; gap: 12px; padding: 10px 18px; min-height: 58px; border-top: 1px solid ${P.line}; }
+      .yyc-ppl-head { min-height: 40px; border-top: 0; background: ${P.wash}; border-radius: 14px 14px 0 0; padding-top: 0; padding-bottom: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: ${P.faint}; }
+      .yyc-ppl-foot { padding: 10px 18px; border-top: 1px solid ${P.line}; color: ${P.sub}; font-size: 12.5px; }
       .yyc-ppl-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
-      .yyc-ppl-avatar { width: 36px; height: 36px; border-radius: 50%; background: ${P.wash}; color: ${P.sub}; border: 1px solid ${P.line}; display: grid; place-items: center; font-size: 14px; font-weight: 750; flex: none; }
-      .yyc-ppl-badge { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
-      .yyc-ppl-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-      .yyc-ppl-badge.is-ok { background: ${P.greenSoft}; color: ${P.greenText}; }
-      .yyc-ppl-badge.is-warn { background: ${P.goldSoft}; color: ${P.goldText}; }
-      .yyc-ppl-badge.is-off { background: ${P.redSoft}; color: ${P.redText}; }
-      .yyc-ppl-role { position: relative; display: inline-flex; align-items: center; height: 32px; border-radius: 999px; border: 1px solid; font-size: 12.5px; font-weight: 700; gap: 6px; }
-      .yyc-ppl-role.is-admin { background: ${P.goldSoft}; color: ${P.goldDark}; border-color: ${P.gold}; }
-      .yyc-ppl-role.is-editor { background: ${P.greenSoft}; color: ${P.greenText}; border-color: ${P.green}; }
-      .yyc-ppl-role.is-viewer { background: ${P.wash}; color: ${P.sub}; border-color: ${P.lineDark}; }
-      .yyc-ppl-role.is-fixed { padding: 0 13px; }
-      .yyc-ppl-role select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: inherit; height: 30px; min-height: 0; width: auto; min-width: 104px; padding: 0 30px 0 13px; border-radius: 999px; cursor: pointer; }
-      .yyc-ppl-role select:focus-visible { outline: none; box-shadow: ${P.focus}; }
-      .yyc-ppl-role .yyc-ppl-caret { position: absolute; right: 10px; pointer-events: none; }
+      .yyc-ppl-avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 750; flex: none; }
+      .yyc-ppl-avatar.av0 { background: ${P.crimsonSoft}; color: ${P.crimsonText}; } .yyc-ppl-avatar.av1 { background: ${P.goldSoft}; color: ${P.goldText}; }
+      .yyc-ppl-avatar.av2 { background: ${P.greenSoft}; color: ${P.greenText}; } .yyc-ppl-avatar.av3 { background: ${P.blueSoft}; color: ${P.blueText}; }
+      .yyc-ppl-seen { font-size: 12.5px; color: ${P.sub}; } .yyc-ppl-seen.is-never { color: ${P.faint}; font-style: italic; }
+      .yyc-ppl-c-role, .yyc-ppl-c-status { display: flex; }
+      /* Status: a read-only tag. It fills its fixed cell; a long text wraps onto a second line INSIDE it (the tag grows taller, never wider) */
+      .yyc-ppl-badge { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 32px; padding: 6px 11px; border: 1px solid ${P.lineDark}; border-radius: 8px; background: ${P.card}; color: ${P.ink}; font-size: 13px; font-weight: 650; line-height: 1.25; }
+      .yyc-ppl-badge svg { align-self: flex-start; margin-top: 1px; }
+      .yyc-ppl-badge.is-ok svg { color: ${P.green}; } .yyc-ppl-badge.is-warn svg { color: ${P.gold}; } .yyc-ppl-badge.is-off svg { color: ${P.red}; }
+      /* Role: a dropdown that looks like a control (chevron); the icon says which role */
+      .yyc-ppl-role { position: relative; display: flex; align-items: center; width: 100%; min-height: 32px; border: 1px solid ${P.lineDark}; border-radius: 8px; background: ${P.card}; color: ${P.ink}; font-size: 13px; font-weight: 650; }
+      .yyc-ppl-role .yyc-ppl-lead { position: absolute; left: 10px; pointer-events: none; }
+      .yyc-ppl-role.is-admin .yyc-ppl-lead { color: ${P.gold}; } .yyc-ppl-role.is-editor .yyc-ppl-lead { color: ${P.green}; } .yyc-ppl-role.is-viewer .yyc-ppl-lead { color: ${P.faint}; }
+      .yyc-ppl-role select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: inherit; width: 100%; height: 30px; min-height: 0; padding: 0 28px 0 32px; border-radius: 8px; cursor: pointer; }
+      .yyc-ppl-role:focus-within { border-color: ${P.crimsonText}; box-shadow: ${P.focus}; }
+      .yyc-ppl-role select:focus-visible { outline: none; }
+      .yyc-ppl-role.is-fixed { background: ${P.wash}; padding: 0 12px 0 32px; line-height: 1.25; }
+      .yyc-ppl-role.is-fixed .yyc-ppl-padlock { margin-left: auto; color: ${P.faint}; }
+      .yyc-ppl-role.is-busy { opacity: .6; } /* the change is being written: locked until it is saved */
+      .yyc-ppl-role select:disabled { cursor: progress; }
+      .yyc-ppl-role .yyc-ppl-caret { position: absolute; right: 9px; pointer-events: none; opacity: .7; }
       .yyc-ppl-menuwrap { position: relative; justify-self: end; }
       .yyc-ppl-more { width: 34px; height: 34px; border-radius: 50%; border: 1px solid ${P.lineDark}; background: ${P.card}; color: ${P.sub}; display: grid; place-items: center; cursor: pointer; padding: 0; }
       .yyc-ppl-more:hover, .yyc-ppl-more[aria-expanded="true"] { background: ${P.wash}; border-color: ${P.ink}; color: ${P.ink}; }
@@ -489,7 +515,7 @@ export function GlobalStyles() {
       .yyc-ppl-btn.is-reject { border-color: ${P.red}; color: ${P.redText}; }
       .yyc-ppl-btn.is-reject:hover { background: ${P.redSoft}; border-color: ${P.red}; color: ${P.redText}; }
       /* Users > Requests: who asked | the role to give | Approve, Reject and (with email invites) the other way to approve */
-      .yyc-req-row { display: grid; grid-template-columns: minmax(0, 1fr) 140px auto; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid ${P.line}; }
+      .yyc-req-row { display: grid; grid-template-columns: minmax(0, 1fr) 136px auto; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid ${P.line}; }
       .yyc-req-act { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
       @media (max-width: 899px) { .yyc-ppl-btn { height: 42px; } }
       @container (max-width: 640px) {
@@ -498,11 +524,18 @@ export function GlobalStyles() {
         .yyc-req-act { justify-content: stretch; }
         .yyc-req-act .yyc-ppl-btn { flex: 1; height: 42px; }
         .yyc-req-act .yyc-ppl-menuwrap { flex: none; }
-        .yyc-ppl-head { display: none; }
-        .yyc-ppl-row { grid-template-columns: auto 1fr 44px; grid-template-areas: "who who act" "role status status"; gap: 10px 8px; padding: 14px; }
-        .yyc-ppl-who { grid-area: who; } .yyc-ppl-c-role { grid-area: role; justify-self: start; } .yyc-ppl-c-status { grid-area: status; justify-self: start; } .yyc-ppl-menuwrap { grid-area: act; }
       }
-      @media (max-width: 899px) { .yyc-ppl-more { width: 44px; height: 44px; } .yyc-ppl-menu button { height: 46px; } }
+      /* narrower than 760px of room for the table: each person becomes a card; Role and Status share the width equally and stay the same height */
+      @container (max-width: 760px) {
+        .yyc-ppl-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+        .yyc-ppl-head { display: none; }
+        .yyc-ppl-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; grid-template-areas: "who who act" "role status ." "seen seen seen"; gap: 10px 8px; padding: 12px 14px; }
+        .yyc-ppl-who { grid-area: who; } .yyc-ppl-c-role { grid-area: role; } .yyc-ppl-c-status { grid-area: status; } .yyc-ppl-c-seen { grid-area: seen; } .yyc-ppl-menuwrap { grid-area: act; }
+        .yyc-ppl-c-role, .yyc-ppl-c-status { align-self: stretch; }
+        .yyc-ppl-c-role .yyc-ppl-role, .yyc-ppl-c-status .yyc-ppl-badge { min-height: 36px; }
+        .yyc-ppl-c-seen .yyc-ppl-seen::before { content: "Last active "; color: ${P.faint}; font-style: normal; }
+      }
+      @media (max-width: 899px) { .yyc-ppl-more { width: 44px; height: 44px; } .yyc-ppl-menu button { height: 46px; } .yyc-ppl-search input { height: 44px; font-size: 16px; } .yyc-ppl-seg button { height: 36px; } }
       /* the link from a strategy to its section, as a button */
       .yyc-section-btn { max-width: 100%; text-align: left; }
       .yyc-toasts { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }

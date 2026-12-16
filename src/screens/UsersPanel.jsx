@@ -6,6 +6,7 @@ import { SkeletonPage } from "../ui/Skeleton.jsx";
 import { Icon } from "../ui/Icon.jsx";
 import { ActivityTable } from "./ActivityTable.jsx";
 import { CreateAccountModal } from "./CreateAccountModal.jsx";
+import { timeAgo } from "../timeAgo.js";
 
 /* Admin: who can use the library. Nobody registers on their own: people ask for access, an admin approves, and the account is created either
    with an emailed link (EMAIL_INVITES=on) or with a one-time temporary password that the admin hands over (the default, no email needed). */
@@ -80,6 +81,9 @@ export function UsersPanel({ flash, setConfirm }) {
   const [tab, setTab] = useState("people"); // people | requests | activity
   const [reqRole, setReqRole] = useState({}); // request id -> the role chosen when approving
   const [shown, setShown] = useState(null); // { email, password }: a temporary password to hand over
+  const [q, setQ] = useState(""); // People: the search box
+  const [roleFilter, setRoleFilter] = useState("all"); // People: all | admin | editor | viewer | attn (needs attention)
+  const [saving, setSaving] = useState({}); // person id -> the role being saved: that person's role dropdown is locked until the change is written and the list is read again
   const meId = window.storage?.user?.id;
 
   const load = useCallback(async () => {
@@ -101,12 +105,17 @@ export function UsersPanel({ flash, setConfirm }) {
   }, []);
 
   // every action asks first, then reports what happened; a failure shows its reason on the page; a temporary password is shown once
-  const ask = (title, message, confirmLabel, run, okText, danger = false) => setConfirm({
+  const ask = (title, message, confirmLabel, run, okText, danger = false, busy = null) => setConfirm({
     title, message, confirmLabel, tone: danger ? "danger" : "primary",
     onConfirm: async () => {
-      try { const out = await run(); if (out && out.password) setShown({ email: out.email, password: out.password }); flash(out && out.existing ? "That person already had an account, so the request is closed. The password they chose was not used." : okText); setErr(""); }
-      catch (e) { setErr(String((e && e.message) || "That did not work.")); }
-      await load();
+      if (busy) setSaving((x) => ({ ...x, [busy.id]: busy.value }));
+      try {
+        try { const out = await run(); if (out && out.password) setShown({ email: out.email, password: out.password }); flash(out && out.existing ? "That person already had an account, so the request is closed. The password they chose was not used." : okText); setErr(""); }
+        catch (e) { setErr(String((e && e.message) || "That did not work.")); }
+        await load();
+      } finally {
+        if (busy) setSaving((x) => Object.fromEntries(Object.entries(x).filter(([id]) => id !== String(busy.id))));
+      }
     },
   });
   const roleWord = (r) => (r === "admin" ? "an admin" : r === "editor" ? "an editor" : "a viewer");
@@ -136,8 +145,8 @@ export function UsersPanel({ flash, setConfirm }) {
     viewer: "They keep reading the library and asking questions, but can no longer change it.",
   };
   const changeRole = (u, next) => {
-    if (!next || next === u.role) return;
-    ask(`Make ${u.email} ${roleWord(next)}?`, ROLE_NOTE[next], `Make ${next}`, () => window.db.userSetRole(u.id, next), "Role changed", next !== "admin" && u.role === "admin");
+    if (!next || next === u.role || saving[u.id]) return;
+    ask(`Make ${u.email} ${roleWord(next)}?`, ROLE_NOTE[next], `Make ${next}`, () => window.db.userSetRole(u.id, next), "Role changed", next !== "admin" && u.role === "admin", { id: u.id, value: next });
   };
   const toggleDisabled = (u) => {
     if (u.disabled) ask(`Enable ${u.email}?`, "They can sign in again.", "Enable", () => window.db.userSetDisabled(u.id, false), "Account enabled");
@@ -153,20 +162,27 @@ export function UsersPanel({ flash, setConfirm }) {
   const when = (x) => (x ? new Date(x).toLocaleString("en-MY") : "never");
   /* A short label (the full sentence is the tooltip). Its wording differs from the "Set temporary password" action on purpose. */
   const statusBadge = (u) => {
-    const [text, tone, full] = u.disabled ? ["Disabled", "off", "This account is disabled"] : u.mustChange ? ["Password not changed", "warn", "Temporary password, not changed yet"] : !u.accepted ? ["Invite not opened", "warn", "Invited, not opened yet"] : ["Active", "ok", "Active"];
-    return <span className={`yyc-ppl-badge is-${tone}`} title={full}>{text}</span>;
+    const [text, tone, full, icon] = u.disabled ? ["Disabled", "off", "This account is disabled", "ban"] : u.mustChange ? ["Password not changed", "warn", "Temporary password, not changed yet", "key"] : !u.accepted ? ["Invite not opened", "warn", "Invited, not opened yet", "mail"] : ["Active", "ok", "Active", "checkCircle"];
+    return <span className={`yyc-ppl-badge is-${tone}`} title={full}><Icon name={icon} size={16} /><span>{text}</span></span>;
   };
   const roleName = { admin: "Admin", editor: "Editor", viewer: "Viewer" };
+  const attention = (u) => !u.disabled && (!!u.mustChange || !u.accepted); // someone who has not started: the invite is unopened or the temporary password is unchanged
+  const roleOf = (u) => (roleName[u.role] ? u.role : "viewer");
+  const counts = { admin: people.filter((u) => roleOf(u) === "admin").length, editor: people.filter((u) => roleOf(u) === "editor").length, viewer: people.filter((u) => roleOf(u) === "viewer").length, attn: people.filter(attention).length };
+  const needle = q.trim().toLowerCase();
+  const shownPeople = people.filter((u) => (roleFilter === "all" || (roleFilter === "attn" ? attention(u) : roleOf(u) === roleFilter)) && (!needle || String(u.email || "").toLowerCase().includes(needle)));
   /* The role: a dropdown for someone else, a plain label for yourself or for an admin set in the server settings. It is also the only place the role is shown. */
   const roleControl = (u) => {
-    const r = roleName[u.role] ? u.role : "viewer";
-    if (u.id === meId) return <span className={`yyc-ppl-role is-${r} is-fixed`}>{roleName[r]}</span>;
-    if (u.roleLocked) return <span className={`yyc-ppl-role is-${r} is-fixed`} title="This admin is set in the server settings (ADMIN_EMAILS)"><Icon name="lock" size={14} /> {roleName[r]}</span>;
-    return roleDropdown(r, `Role for ${u.email}`, (next) => changeRole(u, next));
+    const r = saving[u.id] || (roleName[u.role] ? u.role : "viewer"); // while a change is being written the dropdown shows the new role, locked
+    if (u.id === meId) return <span className={`yyc-ppl-role is-${r} is-fixed`}><span className="yyc-ppl-lead"><Icon name={roleIcon[r]} size={16} /></span>{roleName[r]}</span>;
+    if (u.roleLocked) return <span className={`yyc-ppl-role is-${r} is-fixed`} title="This admin is set in the server settings (ADMIN_EMAILS)"><span className="yyc-ppl-lead"><Icon name={roleIcon[r]} size={16} /></span>{roleName[r]}<span className="yyc-ppl-padlock"><Icon name="lock" size={14} /></span></span>;
+    return roleDropdown(r, `Role for ${u.email}`, (next) => changeRole(u, next), !!saving[u.id]);
   };
-  const roleDropdown = (value, label, onPick) => (
-    <span className={`yyc-ppl-role is-${value}`}>
-      <select aria-label={label} value={value} onChange={(e) => onPick(e.target.value)}>
+  const roleIcon = { admin: "shield", editor: "pencil", viewer: "eye" };
+  const roleDropdown = (value, label, onPick, busy = false) => (
+    <span className={`yyc-ppl-role is-${value} ${busy ? "is-busy" : ""}`}>
+      <span className="yyc-ppl-lead"><Icon name={roleIcon[value]} size={16} /></span>
+      <select aria-label={label} value={value} disabled={busy} aria-busy={busy} onChange={(e) => onPick(e.target.value)}>
         <option value="viewer">Viewer</option>
         <option value="editor">Editor</option>
         <option value="admin">Admin</option>
@@ -249,24 +265,41 @@ export function UsersPanel({ flash, setConfirm }) {
         )}
 
         {tab === "people" && (
-          <div style={{ ...S.card, marginBottom: 16 }}>{/* not overflow:hidden, so a menu on the last row is not cut off */}
-            <div style={{ padding: "14px 18px", fontWeight: 750 }}>People ({people.length})</div>
-            <div className="yyc-ppl">
-              <div className="yyc-ppl-row yyc-ppl-head" aria-hidden="true"><span>Person</span><span>Role</span><span>Status</span><span /></div>
-              {people.map((u, i) => (
+          <div className="yyc-ppl" style={{ marginBottom: 16 }}>
+            <div className="yyc-ppl-tiles">
+              {[["all", people.length, "People"], ["admin", counts.admin, "Admins"], ["editor", counts.editor, "Editors"], ["attn", counts.attn, "Need attention"]].map(([key, n, label]) => (
+                <button key={key} type="button" className={`yyc-ppl-tile ${key === "attn" ? "is-attn" : ""}`} aria-pressed={roleFilter === key} onClick={() => setRoleFilter(roleFilter === key && key !== "all" ? "all" : key)}>
+                  <b>{n}</b><span>{label}</span>
+                </button>
+              ))}
+            </div>
+            <div className="yyc-ppl-toolbar" role="search">
+              <label className="yyc-ppl-search">
+                <Icon name="search" size={16} />
+                <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by email" aria-label="Search people" />
+              </label>
+              <div className="yyc-ppl-seg" role="group" aria-label="Show">
+                {[["all", "All", people.length], ["admin", "Admins", counts.admin], ["editor", "Editors", counts.editor], ["viewer", "Viewers", counts.viewer], ["attn", "Needs attention", counts.attn]].map(([key, label, n]) => (
+                  <button key={key} type="button" aria-pressed={roleFilter === key} onClick={() => setRoleFilter(key)}>{label}<i>{n}</i></button>
+                ))}
+              </div>
+            </div>
+            <div style={{ ...S.card }}>{/* not overflow:hidden, so a menu on the last row is not cut off */}
+              <div className="yyc-ppl-row yyc-ppl-head" aria-hidden="true"><span>Person</span><span>Role</span><span>Status</span><span>Last active</span><span /></div>
+              {shownPeople.length === 0 && <div className="yyc-ppl-foot" style={{ borderTop: 0 }}>Nobody matches. <button type="button" className="yyc-linkbtn-soft" onClick={() => { setQ(""); setRoleFilter("all"); }}>Show everyone</button></div>}
+              {shownPeople.map((u, i) => (
                 <div key={u.id} className="yyc-ppl-row">
                   <div className="yyc-ppl-who">
-                    <span className="yyc-ppl-avatar" aria-hidden="true">{(u.email || "?")[0].toUpperCase()}</span>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 14, fontWeight: 650, overflowWrap: "anywhere" }}>{u.email}{u.id === meId ? <span style={{ fontWeight: 500, color: P.sub }}> (you)</span> : null}</div>
-                      <div style={{ fontSize: 12, color: P.faint, marginTop: 1 }}>last signed in {when(u.lastSignInAt)}</div>
-                    </div>
+                    <span className={`yyc-ppl-avatar av${[...(u.email || "?")].reduce((a, c) => a + c.charCodeAt(0), 0) % 4}`} aria-hidden="true">{(u.email || "?")[0].toUpperCase()}</span>
+                    <div style={{ fontSize: 14, fontWeight: 650, lineHeight: 1.3, overflowWrap: "anywhere", minWidth: 0 }}>{u.email}{u.id === meId ? <span style={{ fontWeight: 500, color: P.sub }}> (you)</span> : null}</div>
                   </div>
                   <div className="yyc-ppl-c-role">{roleControl(u)}</div>
                   <div className="yyc-ppl-c-status">{statusBadge(u)}</div>
-                  {u.id !== meId ? <ActionMenu label={`Actions for ${u.email}`} up={people.length > 3 && i >= people.length - 2} items={personActions(u)} /> : null}
+                  <div className="yyc-ppl-c-seen"><span className={`yyc-ppl-seen ${u.lastSignInAt ? "" : "is-never"}`} title={u.lastSignInAt ? when(u.lastSignInAt) : "Has not signed in yet"}>{timeAgo(u.lastSignInAt)}</span></div>
+                  {u.id !== meId ? <ActionMenu label={`Actions for ${u.email}`} up={shownPeople.length > 3 && i >= shownPeople.length - 2} items={personActions(u)} /> : null}
                 </div>
               ))}
+              <div className="yyc-ppl-foot">Showing {shownPeople.length} of {people.length}</div>
             </div>
           </div>
         )}
