@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { P, S } from "../theme.js";
 import { Icon } from "../ui/Icon.jsx";
 import { SkeletonPage } from "../ui/Skeleton.jsx";
+import { searchLine } from "../searchLine.js";
 
 /* Admin: what people asked and how it went (the ask_log table). Filters: refused, thumbs down, answers with figures nobody could match. */
 function AskLogPanel({ t }) {
@@ -43,9 +44,9 @@ function AskLogPanel({ t }) {
             <div key={r.id} style={{ padding: "12px 20px", borderTop: i ? `1px solid ${P.line}` : "none" }}>
               <div style={{ fontSize: 14, lineHeight: 1.55 }}>{r.question}</div>
               <div style={{ marginTop: 6 }}>
-                {r.error ? badge(t.askLogFailed, P.redSoft, P.red) : r.answerable === false ? badge(t.askLogNotCovered, P.goldSoft, P.goldDark) : badge(t.askLogAnswered, P.greenSoft, P.green)}
-                {r.feedback === -1 && badge(t.fbDown, P.redSoft, P.red)}
-                {r.feedback === 1 && badge(t.fbUp, P.greenSoft, P.green)}
+                {r.error ? badge(t.askLogFailed, P.redSoft, P.redText) : r.answerable === false ? badge(t.askLogNotCovered, P.goldSoft, P.goldDark) : badge(t.askLogAnswered, P.greenSoft, P.greenText)}
+                {r.feedback === -1 && badge(t.fbDown, P.redSoft, P.redText)}
+                {r.feedback === 1 && badge(t.fbUp, P.greenSoft, P.greenText)}
                 {Array.isArray(r.unsupported) && r.unsupported.length > 0 && badge(`${t.askLogFigureTag}: ${r.unsupported.join(", ")}`, P.goldSoft, P.goldDark)}
               </div>
               {r.feedback_note && <div style={{ fontSize: 12.5, color: P.sub, marginTop: 5 }}>“{r.feedback_note}”</div>}
@@ -53,6 +54,7 @@ function AskLogPanel({ t }) {
               <div style={{ fontSize: 12, color: P.faint, marginTop: 5 }}>
                 {new Date(r.created_at).toLocaleString("en-MY")} · {r.user_email || "?"}{r.mode ? ` · ${r.mode}` : ""}{r.ms ? ` · ${(r.ms / 1000).toFixed(1)}s` : ""}
               </div>
+              {searchLine(r, t) && <div style={{ fontSize: 12, color: P.sub, marginTop: 3 }}>{searchLine(r, t)}</div>}
             </div>
           ))}
         </div>

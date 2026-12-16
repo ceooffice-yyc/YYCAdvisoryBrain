@@ -406,14 +406,15 @@ const OPS = {
       return { config: await loadLevers(ctx.sb) };
     },
   },
-  ask_log_list: { // admin: recent questions with how they went. filter: "all" | "refused" | "down" (thumbs down) | "figures" (unmatched numbers)
+  ask_log_list: { // admin: recent questions with how they went (and, from the trace, how the search did and how long each step took). filter: "all" | "refused" | "down" (thumbs down) | "figures" (unmatched numbers)
     level: 'admin',
     run: async ({ sb }, a) => {
       const limit = Math.min(Math.max(Number(a.limit) || 100, 1), 500);
-      let q = sb.from('ask_log').select('id,created_at,user_email,question,standalone,intent,mode,answerable,answer,unsupported,ms,error,feedback,feedback_note').order('created_at', { ascending: false }).limit(a.filter === 'figures' ? 500 : limit);
+      let q = sb.from('ask_log').select('id,created_at,user_email,question,standalone,intent,mode,answerable,answer,unsupported,ms,error,feedback,feedback_note,trace').order('created_at', { ascending: false }).limit(a.filter === 'figures' ? 500 : limit);
       if (a.filter === 'refused') q = q.eq('answerable', false);
       else if (a.filter === 'down') q = q.eq('feedback', -1);
-      const rows = must(await q, 'read ask log');
+      // the trace is large (chunk and record IDs): only how the search did and how long each step took go to the screen
+      const rows = must(await q, 'read ask log').map(({ trace, ...r }) => ({ ...r, search: (trace && trace.search) || null, timings: (trace && trace.ms) || null }));
       // the "unmatched figures" filter is applied here rather than in the query, so it does not depend on how JSON columns are compared
       return { log: a.filter === 'figures' ? rows.filter((r) => Array.isArray(r.unsupported) && r.unsupported.length).slice(0, limit) : rows };
     },

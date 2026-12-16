@@ -126,9 +126,15 @@ export async function runAsk(input, deps) {
   };
   if (more && !chunks.length && !ranked.length) return fromLibrary(NOTHING_MORE, question, now() - t0);
   // nothing at all was found: say so without spending an AI call
-  const reportSearch = (used) => deps.onRetrieval && deps.onRetrieval(retrievalSummary({ chunks, records: ranked, mode: retrieval.mode, used, ms: t2 - t1 }));
+  // the numbers go to the usage monitor and are kept with the question in the ask log (trace.search): counts, scores and IDs, never text
+  let search = null;
+  const reportSearch = (used) => {
+    const summary = retrievalSummary({ chunks, records: ranked, mode: retrieval.mode, used, ms: t2 - t1 });
+    search = summary.metadata;
+    if (deps.onRetrieval) deps.onRetrieval(summary);
+  };
   if (!chunks.length && !ranked.length) reportSearch({});
-  if (!chunks.length && !ranked.length) return { ...empty, ...base, kind: 'answer', answerable: false, text: '', steps: steps.done, trace: { ms: { analysis: t1 - t0, retrieve: t2 - t1, answer: 0, total: now() - t0 } } };
+  if (!chunks.length && !ranked.length) return { ...empty, ...base, kind: 'answer', answerable: false, text: '', steps: steps.done, trace: { search, ms: { analysis: t1 - t0, retrieve: t2 - t1, answer: 0, total: now() - t0 } } };
 
   steps.start('write');
   const context = buildContext({ chunks, docs, records: ranked, focusIds: taggedIds });
@@ -164,6 +170,7 @@ export async function runAsk(input, deps) {
       chunkRefs: context.usedChunks.map((c) => `${c.doc_id}#${c.pos}`),
       recordRefs: context.usedRecords.map((r) => r.id),
       promptChars: prompt.length,
+      search,
       ms: { analysis: t1 - t0, retrieve: t2 - t1, answer: t3 - t2, total: now() - t0 },
     },
   };
