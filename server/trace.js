@@ -29,6 +29,12 @@ export function setTraceUser(id) {
   if (trace && id) trace.userId = id;
 }
 
+/* Note what the search did (numbers and material IDs only, see server/ask/retrievalStats.js). One per trace, shown as a "retrieval" step with its scores. */
+export function observeRetrieval(summary, { start = Date.now(), end = Date.now() } = {}) {
+  const trace = current.getStore();
+  if (trace && summary) trace.retrieval = { ...summary, start, end };
+}
+
 /* Note one AI call. Does nothing outside withTrace() or when monitoring is off.
    { type: 'generation' | 'embedding', name, model, start, usage: { input, output, total }, error, metadata: {}, input, output } */
 export function observe(o) {
@@ -55,12 +61,26 @@ function toSpan(trace, call, rootId) {
   };
 }
 
+async function sendScores(trace, base, auth, fetchImpl) {
+  const scores = Object.entries((trace.retrieval && trace.retrieval.scores) || {}).filter(([, v]) => Number.isFinite(v));
+  await Promise.allSettled(scores.map(async ([name, value]) => {
+    const res = await fetchImpl(`${base}/api/public/scores`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Basic ${auth}` },
+      body: JSON.stringify({ traceId: trace.id, name, value, dataType: 'NUMERIC' }),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    });
+    if (!res.ok) console.error(`Langfuse did not accept the score ${name} (HTTP ${res.status})`);
+  }));
+}
+
 async function send(trace, fetchImpl) {
   const { env } = trace;
   const base = String(env.LANGFUSE_BASE_URL || env.LANGFUSE_HOST || 'https://cloud.langfuse.com').trim().replace(/\/+$/, '');
   const rootId = hex(8);
   const root = { ...toSpan(trace, { type: 'span', name: trace.name, start: trace.start, end: Date.now() }, null), spanId: rootId };
-  const body = { resourceSpans: [{ resource: { attributes: [attr('service.name', 'yyc-advisory-brain')] }, scopeSpans: [{ scope: { name: 'yyc' }, spans: [root, ...trace.calls.map((c) => toSpan(trace, c, rootId))] }] }] };
+  const search = trace.retrieval ? [toSpan(trace, { type: 'retriever', name: 'retrieval', start: trace.retrieval.start, end: trace.retrieval.end, metadata: trace.retrieval.metadata }, rootId)] : [];
+  const body = { resourceSpans: [{ resource: { attributes: [attr('service.name', 'yyc-advisory-brain')] }, scopeSpans: [{ scope: { name: 'yyc' }, spans: [root, ...trace.calls.map((c) => toSpan(trace, c, rootId)), ...search] }] }] };
   const auth = Buffer.from(`${String(env.LANGFUSE_PUBLIC_KEY).trim()}:${String(env.LANGFUSE_SECRET_KEY).trim()}`).toString('base64');
   const res = await fetchImpl(`${base}/api/public/otel/v1/traces`, {
     method: 'POST',
@@ -69,6 +89,7 @@ async function send(trace, fetchImpl) {
     signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
   if (!res.ok) console.error(`Langfuse did not accept the trace (HTTP ${res.status})`);
+  await sendScores(trace, base, auth, fetchImpl);
 }
 
 /* Run `work` as one trace. It is sent before returning (a serverless function may be frozen right after its reply), and only if an AI was called. */

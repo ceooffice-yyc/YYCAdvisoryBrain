@@ -4,6 +4,7 @@
 // the AI, and the document names beside it are added here, in code. A cause with no such solution is said to be not covered.
 
 import { rankRecords, buildContext } from './context.js';
+import { retrievalSummary } from './retrievalStats.js';
 import { finalizeAnswer } from './postprocess.js';
 import { stepLog } from './steps.js';
 
@@ -83,6 +84,7 @@ export async function runCauses({ issue = '', causes }, deps) {
   const ranked = inTurns(queries.map((q) => rankRecords({ question: q, keywordText: '', records, titleOf, limit: 4 })), (r) => r.id, 12);
 
   const context = buildContext({ chunks, docs, records: ranked });
+  if (deps.onRetrieval) deps.onRetrieval(retrievalSummary({ chunks, records: ranked, mode: (found[0] || {}).mode, used: { passages: context.usedChunks.length, records: context.usedRecords.length }, ms: now() - t0 }));
   const materials = [...new Set(chunks.map((c) => c.doc_id))].map((id) => docs.get(id).title);
   steps.end('search', { library: index.length, passages: chunks.length, records: ranked.length, materialCount: materials.length, materials: materials.slice(0, 6) });
   steps.start('write');

@@ -14,7 +14,7 @@ import { authenticate } from '../auth.js';
 import { dbConfigured, getClient } from '../db.js';
 import { makeLlm, LlmError } from './llm.js';
 import { runAsk, AskError, formatHistory } from './pipeline.js';
-import { withTrace, setTraceUser } from '../trace.js';
+import { withTrace, setTraceUser, observeRetrieval } from '../trace.js';
 import { isMore, quickKind } from './quick.js';
 import { runCauses, cleanCauses, cleanIssue } from './causes.js';
 import { webEnabled, startOnline, finishOnline, plainProblem } from './web.js';
@@ -135,7 +135,7 @@ async function answerAsk(req, opts) {
 
   const sb = opts.sb || getClient(env);
   const llm = opts.llm || makeLlm({ env });
-  const deps = { ...(opts.makeDeps || makeServerDeps)(sb, env, llm), onStep: opts.onStep, onDraft: opts.onDraft };
+  const deps = { ...(opts.makeDeps || makeServerDeps)(sb, env, llm), onStep: opts.onStep, onDraft: opts.onDraft, onRetrieval: (s) => observeRetrieval(s) };
 
   // Online research (only when the person switched it on): it starts now and runs while the library answer is written.
   let web = null;      // what the screen is told when it did not run (off, over the limit)
