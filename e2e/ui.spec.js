@@ -751,16 +751,17 @@ for (const [w, h] of [[375, 667], [1280, 800]]) {
     // by default the last 90 days: the 2 old entries are hidden, 25 rows are shown
     await expect(count).toHaveText('Showing 1-25 of 57 (59 in total)');
     await expect(rows).toHaveCount(25);
-    await expect(rows.first().locator('td').nth(3)).toHaveText('Acme Bakery turnaround'); // newest first
-    await expect(rows.first().locator('td').nth(2)).toHaveText('Deleted a material');
-    await expect(rows.first().locator('td').nth(1)).toContainText('Bala Raj');
+    await expect(rows.first().locator('td').nth(2)).toHaveText('Acme Bakery turnaround'); // newest first
+    await expect(rows.first().locator('td').nth(1)).toHaveText('Deleted a material');
+    await expect(rows.first().locator('td').nth(0)).toContainText('Bala Raj');
+    await expect(rows.first().locator('td').nth(3)).toContainText('1 hour ago'); // the time in words, with the exact date and time under it
     await expect(page.getByText('Entries are kept for 1 year')).toBeVisible();
 
     // search: a person, an action or a word in the details; an empty result says so
     await search.fill('northwind');
     await expect(count).toHaveText('Showing 1-11 of 11 (59 in total)');
     await search.fill('amira');
-    await expect(rows.first().locator('td').nth(1)).toContainText('Amira Tan');
+    await expect(rows.first().locator('td').nth(0)).toContainText('Amira Tan');
     await search.fill('zzzz-nothing');
     await expect(page.getByText('Nothing matches.')).toBeVisible();
     await page.getByRole('button', { name: 'Clear filters' }).click();
@@ -772,15 +773,17 @@ for (const [w, h] of [[375, 667], [1280, 800]]) {
     expect(await rows.locator('.yyc-audit-badge').allTextContents()).toEqual(Array(12).fill('Deleted a strategy'));
     await page.getByRole('button', { name: 'Clear filters' }).click();
 
-    // the date filter: everything kept brings the 2 old entries back; a custom range can be typed
-    await page.getByLabel('Date', { exact: true }).selectOption({ label: 'Everything kept' });
+    // the date filter (chips): everything kept brings the 2 old entries back; a custom range can be typed
+    const dates = page.getByRole('group', { name: 'Date' });
+    await expect(dates.getByRole('button', { name: 'Last 90 days' })).toHaveAttribute('aria-pressed', 'true');
+    await dates.getByRole('button', { name: 'Everything kept' }).click();
     await expect(count).toHaveText('Showing 1-25 of 59');
-    await page.getByLabel('Date', { exact: true }).selectOption({ label: 'Pick dates…' });
+    await dates.getByRole('button', { name: 'Pick dates…' }).click();
     const day = (d) => new Date(Date.now() - d * 86_400_000).toISOString().slice(0, 10);
     await page.getByLabel('From', { exact: true }).fill(day(210));
     await page.getByLabel('To', { exact: true }).fill(day(190));
     await expect(count).toHaveText('Showing 1-2 of 2 (59 in total)');
-    await expect(rows.first().locator('td').nth(2)).toHaveText('Cleared the gap log');
+    await expect(rows.first().locator('td').nth(1)).toHaveText('Cleared the gap log');
     await page.getByRole('button', { name: 'Clear filters' }).click();
 
     // paging and rows per page
@@ -799,27 +802,27 @@ for (const [w, h] of [[375, 667], [1280, 800]]) {
       const th = (name) => page.locator('table.yyc-audit thead th').filter({ has: page.getByRole('button', { name, exact: true }) });
       await page.getByRole('button', { name: 'Person', exact: true }).click();
       await expect(th('Person')).toHaveAttribute('aria-sort', 'ascending');
-      await expect(rows.first().locator('td').nth(1)).toContainText('Amira Tan');
+      await expect(rows.first().locator('td').nth(0)).toContainText('Amira Tan');
       await page.getByRole('button', { name: 'Person', exact: true }).click();
       await expect(th('Person')).toHaveAttribute('aria-sort', 'descending');
-      await expect(rows.first().locator('td').nth(1)).toContainText('old.admin@yyc-example.test');
-      await page.getByRole('button', { name: 'Date', exact: true }).click(); // after another column, Date starts at newest first again
-      await expect(th('Date')).toHaveAttribute('aria-sort', 'descending');
-      await expect(rows.first().locator('td').nth(3)).toHaveText('Acme Bakery turnaround');
-      await page.getByRole('button', { name: 'Date', exact: true }).click(); // and again: oldest first
-      await expect(th('Date')).toHaveAttribute('aria-sort', 'ascending');
-      await expect(rows.first().locator('td').nth(3)).toContainText('Smart fees');
+      await expect(rows.first().locator('td').nth(0)).toContainText('old.admin@yyc-example.test');
+      await page.getByRole('button', { name: 'When', exact: true }).click(); // after another column, When starts at newest first again
+      await expect(th('When')).toHaveAttribute('aria-sort', 'descending');
+      await expect(rows.first().locator('td').nth(2)).toHaveText('Acme Bakery turnaround');
+      await page.getByRole('button', { name: 'When', exact: true }).click(); // and again: oldest first
+      await expect(th('When')).toHaveAttribute('aria-sort', 'ascending');
+      await expect(rows.first().locator('td').nth(2)).toContainText('Smart fees');
     } else {
       // on a phone each row is a card, the sort is a drop-down, and the page never scrolls sideways
       await expect(page.locator('table.yyc-audit thead')).toBeHidden();
       await page.getByLabel('Sort', { exact: true }).selectOption({ label: 'Oldest first' });
-      await expect(rows.first().locator('td').nth(3)).toContainText('Smart fees');
+      await expect(rows.first().locator('td').nth(2)).toContainText('Smart fees');
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
     await page.emulateMedia({ reducedMotion: 'reduce' }); // colours change at once: axe must not read them half way through a fade
     for (const theme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: theme });
-      const scan = await new AxeBuilder({ page }).include('.yyc-audit-card').analyze();
+      const scan = await new AxeBuilder({ page }).include('.yyc-audit-root').analyze();
       expect(scan.violations.map((v) => `${v.id}: ${v.nodes.length}`), theme).toEqual([]);
     }
     await ctx.close();
@@ -926,10 +929,65 @@ test('AUD-05 an online search by anyone is on the Activity table with the compan
   ];
   await usersApi(page, { account_events: () => ({ json: { events, retentionDays: 365 } }) });
   await openUsers(page, 'Activity');
-  await expect(page.locator('table.yyc-audit thead th').nth(1)).toHaveText(/Person/);
+  await expect(page.locator('table.yyc-audit thead th').nth(0)).toHaveText(/Person/);
   const rows = page.locator('table.yyc-audit tbody tr');
-  await expect(rows.nth(0).locator('td').nth(2)).toHaveText('Searched online');
-  await expect(rows.nth(0).locator('td').nth(3)).toHaveText('Acme Bakery Sdn Bhd (cash flow problem)');
-  await expect(rows.nth(1).locator('td').nth(3)).toHaveText('no company named (slow stock) - unavailable');
+  await expect(rows.nth(0).locator('td').nth(1)).toHaveText('Searched online');
+  await expect(rows.nth(0).locator('td').nth(2)).toHaveText('Acme Bakery Sdn Bhd (cash flow problem)');
+  await expect(rows.nth(1).locator('td').nth(2)).toHaveText('no company named (slow stock) - unavailable');
   await ctx.close();
 });
+
+/* The Activity tab has the People look: number tiles, chips, fixed Person / Action / When cells, and cards in a narrow room. */
+for (const [w, h] of [[1280, 800], [375, 667]]) {
+  test(`ACT-01 ${w}px: the tiles count and filter, the cells are fixed, and a long name or detail wraps inside its own cell`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900 });
+    const page = await ctx.newPage();
+    await signedInAs(page);
+    const events = [
+      ...auditEvents(),
+      { id: 'long1', at: new Date(Date.now() - 30_000).toISOString(), actor: 'a.very.long.email.address.for.the.finance.team.lead.who.joined.last.week@yyc-advisors-holdings-sdn-bhd.example.com', actorName: '', actorId: 'id-l', action: 'doc_edit', target: 'Quarterly franchise expansion review for the northern region with the supporting appendix and the regional price lists', detail: {} },
+    ];
+    await usersApi(page, { account_events: () => ({ json: { events, retentionDays: 365 } }) });
+    await openUsers(page, 'Activity');
+    const tile = (name) => page.locator('.yyc-ppl-tile').filter({ hasText: name });
+    const rows = page.locator('table.yyc-audit tbody tr');
+    const count = page.locator('.yyc-audit-count');
+
+    await expect(tile('Entries').locator('b')).toHaveText('60');
+    await expect(tile('Last 7 days').locator('b')).toHaveText('58'); // the two 200-day-old entries are not in it
+    await expect(tile('Removals').locator('b')).toHaveText('26'); // deleted materials and strategies, and the two cleared gap logs
+    await expect(tile('People active').locator('b')).toHaveText('4');
+    await expect(tile('Entries')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.yyc-ppl-tile.is-info')).toHaveCount(1); // the last tile is only a count
+
+    await tile('Removals').click();
+    await expect(tile('Removals')).toHaveAttribute('aria-pressed', 'true');
+    await expect(count).toHaveText('Showing 1-24 of 24 (60 in total)'); // the two old ones are outside the last 90 days
+    expect(new Set(await rows.locator('.yyc-audit-badge').allTextContents()).size).toBeLessThanOrEqual(2);
+    await tile('Removals').click(); // again: let go
+    await expect(count).toHaveText('Showing 1-25 of 58 (60 in total)');
+    await tile('Last 7 days').click();
+    await expect(page.getByRole('group', { name: 'Date' }).getByRole('button', { name: 'Last 7 days' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page.getByRole('group', { name: 'Date' }).getByRole('button', { name: 'Last 90 days' })).toHaveAttribute('aria-pressed', 'true');
+
+    // every Action tag is the same size, and the cells line up, whatever is written in the other cells
+    const first = rows.filter({ hasText: 'a.very.long.email' });
+    await expect(first).toHaveCount(1);
+    const badge = await rows.locator('.yyc-audit-badge').evaluateAll((els) => els.slice(0, 12).map((e) => Math.round(e.getBoundingClientRect().width)));
+    if (w >= 900) {
+      expect(new Set(badge).size, 'every Action tag has the same width').toBe(1);
+      const xs = await rows.locator('td:nth-child(2)').evaluateAll((els) => els.slice(0, 12).map((e) => Math.round(e.getBoundingClientRect().x)));
+      expect(new Set(xs).size, 'the Action column lines up').toBe(1);
+      const normal = await rows.nth(1).boundingBox();
+      expect((await first.boundingBox()).height, 'the long name makes only its own row taller').toBeGreaterThan(normal.height);
+    } else {
+      expect(await rows.first().evaluate((e) => getComputedStyle(e).display), 'a card in a narrow room').toBe('grid');
+    }
+    const who = await first.locator('.yyc-audit-person').boundingBox();
+    const cell = await first.locator('td').first().boundingBox();
+    expect(who.x + who.width, 'the long address stays inside its own cell').toBeLessThanOrEqual(cell.x + cell.width + 0.5);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
+    await ctx.close();
+  });
+}

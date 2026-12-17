@@ -363,3 +363,44 @@ test('PEO-15 1280px: when a status text is too long for its cell it wraps inside
   expect(Math.abs((a.y + a.height / 2) - (b.y + b.height / 2)), 'still centred beside the role').toBeLessThanOrEqual(1.5);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
 });
+
+const emails = (page) => page.locator('.yyc-ppl-row:not(.yyc-ppl-head) .yyc-ppl-who').evaluateAll((els) => els.map((e) => (e.textContent.match(/\S+@\S+/) || [''])[0].replace(/^[A-Z]/, '')));
+
+test('PEO-16 1280px: clicking a heading sorts the people, clicking it again reverses, and the heading says which way', async ({ page }) => {
+  await open(page, { width: 1280, height: 800 });
+  const head = (name) => page.locator('.yyc-ppl-head').getByRole('button', { name: new RegExp(`^${name}`) });
+  const order = async () => (await emails(page)).map((e) => e.split('@')[0]);
+  await expect(page.getByLabel('Sort', { exact: true })).toBeHidden(); // the drop-down is for a narrow room only
+  await head('Person').click();
+  expect(await order()).toEqual(['a.long.email.address', 'aisha.rahman', 'daniel.lim', 'kevin.wong', 'owner', 'sarah.tan']);
+  await expect(head('Person')).toHaveAccessibleName('Person, sorted ascending');
+  await head('Person').click();
+  expect((await order())[0]).toBe('sarah.tan');
+  await expect(head('Person')).toHaveAccessibleName('Person, sorted descending');
+  await head('Role').click(); // admins first
+  expect(await order()).toEqual(['a.long.email.address', 'owner', 'sarah.tan', 'aisha.rahman', 'daniel.lim', 'kevin.wong']);
+  await expect(head('Person')).toHaveAccessibleName('Person'); // only one heading is sorted at a time
+  await head('Status').click(); // needs attention first: the unchanged password, the unopened invite, then disabled, then active
+  expect((await order()).slice(0, 4)).toEqual(['daniel.lim', 'aisha.rahman', 'kevin.wong', 'a.long.email.address']);
+  await head('Last active').click(); // most recent first; "never" is the oldest
+  expect(await order()).toEqual(['a.long.email.address', 'sarah.tan', 'owner', 'kevin.wong', 'aisha.rahman', 'daniel.lim']);
+  // sorting and filtering work together
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: /^Viewers/ }).click();
+  expect(await order()).toEqual(['kevin.wong', 'aisha.rahman', 'daniel.lim']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+});
+
+test('PEO-17 375px: the headings are hidden and a Sort drop-down does the same job', async ({ page }) => {
+  await open(page, { width: 375, height: 667 });
+  const order = async () => (await emails(page)).map((e) => e.split('@')[0]);
+  await expect(page.locator('.yyc-ppl-head')).toBeHidden();
+  const sort = page.getByLabel('Sort', { exact: true });
+  await expect(sort).toBeVisible();
+  await sort.selectOption({ label: 'Person Z to A' });
+  expect((await order())[0]).toBe('sarah.tan');
+  await sort.selectOption({ label: 'Status: needs attention first' });
+  expect((await order()).slice(0, 2)).toEqual(['daniel.lim', 'aisha.rahman']);
+  await sort.selectOption({ label: 'Default order' });
+  expect((await order())[0]).toBe('a.long.email.address');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});

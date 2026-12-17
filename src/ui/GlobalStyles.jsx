@@ -102,40 +102,46 @@ export function GlobalStyles() {
       .yyc-tab.is-on .yyc-tab-count { background: ${P.crimsonSoft}; color: ${P.crimsonText}; }
       .yyc-tab-count.is-alert { background: ${P.goldSoft}; color: ${P.goldText}; }
 
-      .yyc-audit-card { background: ${P.card}; border: 1px solid ${P.line}; border-radius: 14px; box-shadow: ${P.s1}; padding: 14px; margin-bottom: 16px; }
+      /* Users > Activity: the People look. The tiles, search and chips are the .yyc-ppl-* ones; this is the table: a header band of sort buttons, then one row per entry.
+         Person, Action and When have FIXED widths (the Action tag is the same size in every row); Details takes the rest and wraps. The root is a size container, so the
+         rows turn into cards by the room the table really has. */
+      .yyc-audit-root { container-type: inline-size; margin-bottom: 16px; }
+      .yyc-audit-card { background: ${P.card}; border: 1px solid ${P.line}; border-radius: 14px; box-shadow: ${P.s1}; }
       .yyc-audit-empty { background: ${P.card}; border: 1px dashed ${P.lineDark}; border-radius: 12px; padding: 28px 18px; text-align: center; color: ${P.sub}; font-size: 13.5px; margin: 8px 0; }
-      .yyc-audit-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 12px; }
-      .yyc-audit-search { position: relative; flex: 1 1 260px; min-width: 200px; color: ${P.faint}; }
-      .yyc-audit-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
-      .yyc-audit-search .yyc-input { padding-left: 34px; }
+      .yyc-ppl-tile.is-info { cursor: default; } .yyc-ppl-tile.is-info:hover { border-color: ${P.line}; }
+      .yyc-pillsel { position: relative; display: inline-flex; align-items: center; max-width: 100%; }
+      .yyc-pillsel select { appearance: none; -webkit-appearance: none; height: 38px; border: 1px solid ${P.lineDark}; border-radius: 999px; background: ${P.card}; color: ${P.ink}; font: inherit; font-size: 13px; font-weight: 650; padding: 0 34px 0 14px; cursor: pointer; max-width: 100%; }
+      .yyc-pillsel select:focus-visible { outline: none; border-color: ${P.crimsonText}; box-shadow: ${P.focus}; }
+      .yyc-pillsel svg { position: absolute; right: 12px; opacity: .7; pointer-events: none; }
+      .yyc-pillsel.is-sort { display: none; }
       .yyc-audit-field { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; font-weight: 650; color: ${P.sub}; }
-      .yyc-audit-field .yyc-input { width: auto; min-width: 140px; padding: 9px 10px; }
-      .yyc-audit-sortsel { display: none; }
-      .yyc-audit-clear { padding: 9px 12px; font-size: 13px; }
-      .yyc-audit-wrap { overflow: auto; max-height: 68vh; border: 1px solid ${P.lineDark}; border-radius: 10px; }
-      .yyc-audit { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; line-height: 1.45; min-width: 720px; }
-      .yyc-audit th { position: sticky; top: 0; z-index: 1; text-align: left; padding: 0; background: ${P.wash}; border-bottom: 2px solid ${P.lineDark}; border-right: 1px solid ${P.line}; white-space: nowrap; }
-      .yyc-audit th:last-child, .yyc-audit td:last-child { border-right: 0; }
-      .yyc-audit-sort { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 10px 14px; border: 0; background: none; color: ${P.ink}; font: inherit; font-size: 12px; font-weight: 750; letter-spacing: .03em; text-transform: uppercase; cursor: pointer; text-align: left; }
-      .yyc-audit-sort:hover { background: rgba(var(--brand-rgb), .08); }
-      .yyc-audit-arrow { font-size: 10px; color: ${P.faint}; }
-      .yyc-audit th[aria-sort="ascending"] .yyc-audit-arrow, .yyc-audit th[aria-sort="descending"] .yyc-audit-arrow { color: ${P.crimsonText}; }
-      .yyc-audit td { padding: 10px 14px; border-bottom: 1px solid ${P.line}; border-right: 1px solid ${P.line}; vertical-align: top; overflow-wrap: anywhere; }
-      .yyc-audit tbody tr:nth-child(even) td { background: color-mix(in srgb, ${P.wash} 55%, transparent); }
-      .yyc-audit tbody tr:hover td { background: rgba(var(--brand-rgb), .07); }
-      .yyc-audit tbody tr:last-child td { border-bottom: 0; }
-      .yyc-audit td small { display: block; color: ${P.faint}; font-size: 11.5px; margin-top: 1px; }
-      .yyc-audit-date { white-space: nowrap; width: 1%; }
-      .yyc-audit-who { font-weight: 650; }
-      .yyc-audit-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; background: ${P.wash}; color: ${P.sub}; border: 1px solid ${P.line}; }
-      .yyc-audit-badge.is-danger { background: ${P.redSoft}; color: ${P.redText}; border-color: transparent; }
-      .yyc-audit-badge.is-good { background: ${P.greenSoft}; color: ${P.greenText}; border-color: transparent; }
-      .yyc-audit-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 12px; font-size: 13px; color: ${P.sub}; }
+      .yyc-audit-field .yyc-input { width: auto; min-width: 140px; padding: 8px 10px; }
+      .yyc-audit-clear { height: 38px; padding: 0 14px; font-size: 13px; border-radius: 999px; }
+      .yyc-audit-wrap { overflow: auto; max-height: 68vh; border-radius: 14px 14px 0 0; }
+      .yyc-audit { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13.5px; line-height: 1.45; }
+      .yyc-audit th { position: sticky; top: 0; z-index: 1; text-align: left; padding: 0 12px; height: 40px; background: ${P.wash}; white-space: nowrap; }
+      .yyc-audit th:first-child, .yyc-audit td:first-child { padding-left: 18px; } .yyc-audit th:last-child, .yyc-audit td:last-child { padding-right: 18px; }
+      .yyc-audit-sort { display: flex; align-items: center; gap: 6px; padding: 0; height: 40px; border: 0; background: none; color: ${P.faint}; font: inherit; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; cursor: pointer; text-align: left; }
+      .yyc-audit-sort:hover { color: ${P.ink}; } .yyc-audit-sort:focus-visible { outline: none; box-shadow: ${P.focus}; border-radius: 6px; }
+      .yyc-audit-arrow { font-size: 10px; opacity: .6; }
+      .yyc-audit th[aria-sort="ascending"] .yyc-audit-sort, .yyc-audit th[aria-sort="descending"] .yyc-audit-sort { color: ${P.crimsonText}; }
+      .yyc-audit th[aria-sort="ascending"] .yyc-audit-arrow, .yyc-audit th[aria-sort="descending"] .yyc-audit-arrow { opacity: 1; }
+      .yyc-audit td { padding: 10px 12px; height: 58px; border-top: 1px solid ${P.line}; vertical-align: middle; overflow-wrap: anywhere; }
+      .yyc-audit tbody tr:hover td { background: rgba(var(--brand-rgb), .05); }
+      .yyc-audit-person { display: flex; align-items: center; gap: 12px; min-width: 0; }
+      .yyc-audit-who { font-weight: 650; font-size: 14px; line-height: 1.3; min-width: 0; }
+      .yyc-audit-who small { display: block; font-weight: 500; color: ${P.sub}; font-size: 12px; overflow-wrap: anywhere; }
+      .yyc-audit-when { font-size: 12.5px; color: ${P.sub}; line-height: 1.35; }
+      .yyc-audit-when b { display: block; font-weight: 650; color: ${P.ink}; font-size: 13px; }
+      .yyc-audit-badge { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 32px; padding: 6px 11px; border: 1px solid ${P.lineDark}; border-radius: 8px; background: ${P.card}; color: ${P.ink}; font-size: 13px; font-weight: 650; line-height: 1.25; }
+      .yyc-audit-badge svg { align-self: flex-start; margin-top: 1px; flex: none; color: ${P.faint}; }
+      .yyc-audit-badge.is-good svg { color: ${P.green}; } .yyc-audit-badge.is-danger svg { color: ${P.red}; }
+      .yyc-audit-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 10px 18px; border-top: 1px solid ${P.line}; font-size: 12.5px; color: ${P.sub}; }
       .yyc-audit-rows { display: inline-flex; align-items: center; gap: 8px; }
-      .yyc-audit-rows .yyc-input { width: auto; padding: 6px 8px; }
+      .yyc-audit-rows .yyc-input { width: auto; padding: 5px 8px; }
       .yyc-audit-pager { display: inline-flex; align-items: center; gap: 10px; }
-      .yyc-audit-pager .yyc-btn-secondary { padding: 6px 12px; font-size: 13px; }
-      .yyc-audit-note { font-size: 12px; margin-top: 10px; }
+      .yyc-audit-pager .yyc-btn-secondary { height: 30px; padding: 0 13px; font-size: 12.5px; border-radius: 999px; }
+      .yyc-audit-note { font-size: 12px; padding: 0 18px 12px; }
 
       .yyc-create { width: 520px; max-width: 100%; padding: 24px; }
       .yyc-create-title { margin: 0 0 4px; font-size: 18px; font-weight: 800; color: ${P.title}; }
@@ -159,20 +165,6 @@ export function GlobalStyles() {
         .yyc-opt-group { grid-template-columns: 1fr; }
         .yyc-create { padding: 18px; }
         .yyc-create-actions .yyc-btn-primary, .yyc-create-actions .yyc-btn-secondary { flex: 1; justify-content: center; }
-        .yyc-audit-card { padding: 10px; }
-        .yyc-audit-sortsel { display: flex; }
-        .yyc-audit-field, .yyc-audit-field .yyc-input { flex: 1 1 140px; min-width: 0; width: 100%; }
-        .yyc-audit-wrap { max-height: none; border: 0; overflow: visible; }
-        .yyc-audit { min-width: 0; display: block; }
-        .yyc-audit thead { display: none; }
-        .yyc-audit tbody { display: grid; gap: 10px; }
-        .yyc-audit tr { display: block; border: 1px solid ${P.lineDark}; border-radius: 10px; overflow: hidden; background: ${P.card}; }
-        .yyc-audit td, .yyc-audit tbody tr:nth-child(even) td { display: grid; grid-template-columns: 78px 1fr; gap: 8px; border-right: 0; background: transparent; padding: 8px 12px; width: auto; white-space: normal; }
-        .yyc-audit td::before { content: attr(data-label); font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .03em; color: ${P.faint}; padding-top: 1px; }
-        .yyc-audit td:last-child { border-bottom: 0; }
-        .yyc-audit tbody tr:last-child td { border-bottom: 1px solid ${P.line}; }
-        .yyc-audit tbody tr:last-child td:last-child { border-bottom: 0; }
-        .yyc-audit-pager { width: 100%; justify-content: space-between; }
       }
       .yyc-stat-num { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; margin-top: 3px; white-space: nowrap; } /* a figure like 378/379 never breaks across lines */
       .yyc-toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
@@ -474,6 +466,10 @@ export function GlobalStyles() {
       .yyc-ppl-seg button i { font-style: normal; opacity: .7; margin-left: 5px; font-weight: 600; }
       .yyc-ppl-row { display: grid; grid-template-columns: minmax(0, 1fr) 136px 200px 104px 40px; align-items: center; gap: 12px; padding: 10px 18px; min-height: 58px; border-top: 1px solid ${P.line}; }
       .yyc-ppl-head { min-height: 40px; border-top: 0; background: ${P.wash}; border-radius: 14px 14px 0 0; padding-top: 0; padding-bottom: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: ${P.faint}; }
+      .yyc-ppl-th { display: flex; align-items: center; gap: 6px; padding: 0; height: 40px; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; text-align: left; }
+      .yyc-ppl-th:hover { color: ${P.ink}; } .yyc-ppl-th:focus-visible { outline: none; box-shadow: ${P.focus}; border-radius: 6px; }
+      .yyc-ppl-arrow { font-size: 10px; opacity: .6; }
+      .yyc-ppl-th.is-sorted { color: ${P.crimsonText}; } .yyc-ppl-th.is-sorted .yyc-ppl-arrow { opacity: 1; }
       .yyc-ppl-foot { padding: 10px 18px; border-top: 1px solid ${P.line}; color: ${P.sub}; font-size: 12.5px; }
       .yyc-ppl-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
       .yyc-ppl-avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 750; flex: none; }
@@ -535,7 +531,19 @@ export function GlobalStyles() {
         .yyc-ppl-c-role .yyc-ppl-role, .yyc-ppl-c-status .yyc-ppl-badge { min-height: 36px; }
         .yyc-ppl-c-seen .yyc-ppl-seen::before { content: "Last active "; color: ${P.faint}; font-style: normal; }
       }
-      @media (max-width: 899px) { .yyc-ppl-more { width: 44px; height: 44px; } .yyc-ppl-menu button { height: 46px; } .yyc-ppl-search input { height: 44px; font-size: 16px; } .yyc-ppl-seg button { height: 36px; } }
+      /* Activity and People in a narrow room: the header band is hidden and a Sort drop-down takes its place. An Activity row becomes a card: person and time on top, the action, then the details. */
+      @container (max-width: 760px) {
+        .yyc-pillsel.is-sort { display: inline-flex; }
+        .yyc-audit-wrap { max-height: none; overflow: visible; }
+        .yyc-audit, .yyc-audit tbody { display: block; }
+        .yyc-audit colgroup, .yyc-audit thead { display: none; }
+        .yyc-audit tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who when" "action action" "detail detail"; gap: 8px 10px; padding: 12px 14px; border-top: 1px solid ${P.line}; }
+        .yyc-audit td, .yyc-audit td:first-child, .yyc-audit td:last-child { display: block; height: auto; padding: 0; border: 0; }
+        .yyc-audit-c-who { grid-area: who; } .yyc-audit-c-action { grid-area: action; } .yyc-audit-c-detail { grid-area: detail; } .yyc-audit-c-when { grid-area: when; text-align: right; }
+        .yyc-audit-badge { display: inline-flex; width: auto; max-width: 100%; }
+        .yyc-audit-pager { width: 100%; justify-content: space-between; }
+      }
+      @media (max-width: 899px) { .yyc-ppl-more { width: 44px; height: 44px; } .yyc-ppl-menu button { height: 46px; } .yyc-ppl-search input { height: 44px; font-size: 16px; } .yyc-ppl-seg button { height: 36px; } .yyc-pillsel select { height: 44px; font-size: 16px; } .yyc-audit-clear { height: 44px; } .yyc-audit-pager .yyc-btn-secondary { height: 40px; } }
       /* the link from a strategy to its section, as a button */
       .yyc-section-btn { max-width: 100%; text-align: left; }
       .yyc-toasts { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }

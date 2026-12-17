@@ -82,6 +82,7 @@ export function UsersPanel({ flash, setConfirm }) {
   const [reqRole, setReqRole] = useState({}); // request id -> the role chosen when approving
   const [shown, setShown] = useState(null); // { email, password }: a temporary password to hand over
   const [q, setQ] = useState(""); // People: the search box
+  const [sortBy, setSortBy] = useState(""); // People: "" (the order the server sends) or "<column>:<asc|desc>"
   const [roleFilter, setRoleFilter] = useState("all"); // People: all | admin | editor | viewer | attn (needs attention)
   const [saving, setSaving] = useState({}); // person id -> the role being saved: that person's role dropdown is locked until the change is written and the list is read again
   const meId = window.storage?.user?.id;
@@ -170,7 +171,20 @@ export function UsersPanel({ flash, setConfirm }) {
   const roleOf = (u) => (roleName[u.role] ? u.role : "viewer");
   const counts = { admin: people.filter((u) => roleOf(u) === "admin").length, editor: people.filter((u) => roleOf(u) === "editor").length, viewer: people.filter((u) => roleOf(u) === "viewer").length, attn: people.filter(attention).length };
   const needle = q.trim().toLowerCase();
+  const RANK = { viewer: 0, editor: 1, admin: 2 };
+  const sortVal = { e: (u) => String(u.email || "").toLowerCase(), role: (u) => RANK[roleOf(u)], st: (u) => (u.disabled ? 2 : u.mustChange ? 0 : !u.accepted ? 1 : 3), h: (u) => (u.lastSignInAt ? -Date.parse(u.lastSignInAt) : Infinity) }; // needs attention first; most recent first; "never" counts as the oldest
+  const toggleSort = (col) => { const [c, d] = sortBy.split(":"); setSortBy(c === col ? `${col}:${d === "asc" ? "desc" : "asc"}` : `${col}:${col === "role" ? "desc" : "asc"}`); };
+  const sortHead = (col, label) => { // plain buttons (a div row cannot carry aria-sort): the name says which way it is sorted
+    const [c, d] = sortBy.split(":");
+    const on = c === col;
+    return (
+      <button type="button" className={`yyc-ppl-th ${on ? "is-sorted" : ""}`} aria-label={on ? `${label}, sorted ${d === "asc" ? "ascending" : "descending"}` : label} onClick={() => toggleSort(col)}>
+        {label}<span className="yyc-ppl-arrow" aria-hidden="true">{on ? (d === "asc" ? "▲" : "▼") : "↕"}</span>
+      </button>
+    );
+  };
   const shownPeople = people.filter((u) => (roleFilter === "all" || (roleFilter === "attn" ? attention(u) : roleOf(u) === roleFilter)) && (!needle || String(u.email || "").toLowerCase().includes(needle)));
+  if (sortBy) { const [c, d] = sortBy.split(":"); const sg = d === "asc" ? 1 : -1; shownPeople.sort((a, b) => { const x = sortVal[c](a), y = sortVal[c](b); return (x < y ? -1 : x > y ? 1 : 0) * sg || sortVal.e(a).localeCompare(sortVal.e(b)); }); }
   /* The role: a dropdown for someone else, a plain label for yourself or for an admin set in the server settings. It is also the only place the role is shown. */
   const roleControl = (u) => {
     const r = saving[u.id] || (roleName[u.role] ? u.role : "viewer"); // while a change is being written the dropdown shows the new role, locked
@@ -278,6 +292,13 @@ export function UsersPanel({ flash, setConfirm }) {
                 <Icon name="search" size={16} />
                 <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by email" aria-label="Search people" />
               </label>
+              <span className="yyc-pillsel is-sort">
+                <select aria-label="Sort" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                  <option value="">Default order</option><option value="e:asc">Person A to Z</option><option value="e:desc">Person Z to A</option><option value="role:desc">Role: admins first</option>
+                  <option value="st:asc">Status: needs attention first</option><option value="h:asc">Last active: most recent</option>
+                </select>
+                <Icon name="chevronDown" size={14} />
+              </span>
               <div className="yyc-ppl-seg" role="group" aria-label="Show">
                 {[["all", "All", people.length], ["admin", "Admins", counts.admin], ["editor", "Editors", counts.editor], ["viewer", "Viewers", counts.viewer], ["attn", "Needs attention", counts.attn]].map(([key, label, n]) => (
                   <button key={key} type="button" aria-pressed={roleFilter === key} onClick={() => setRoleFilter(key)}>{label}<i>{n}</i></button>
@@ -285,7 +306,7 @@ export function UsersPanel({ flash, setConfirm }) {
               </div>
             </div>
             <div style={{ ...S.card }}>{/* not overflow:hidden, so a menu on the last row is not cut off */}
-              <div className="yyc-ppl-row yyc-ppl-head" aria-hidden="true"><span>Person</span><span>Role</span><span>Status</span><span>Last active</span><span /></div>
+              <div className="yyc-ppl-row yyc-ppl-head">{sortHead("e", "Person")}{sortHead("role", "Role")}{sortHead("st", "Status")}{sortHead("h", "Last active")}<span /></div>
               {shownPeople.length === 0 && <div className="yyc-ppl-foot" style={{ borderTop: 0 }}>Nobody matches. <button type="button" className="yyc-linkbtn-soft" onClick={() => { setQ(""); setRoleFilter("all"); }}>Show everyone</button></div>}
               {shownPeople.map((u, i) => (
                 <div key={u.id} className="yyc-ppl-row">

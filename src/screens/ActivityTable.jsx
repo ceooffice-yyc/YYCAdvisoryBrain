@@ -1,9 +1,10 @@
-// The Activity table (Users screen, admins): who did what, and when. A real table: search, click-to-sort headers, an action filter, a date filter, paging.
-// The server sends the latest 1000 entries; everything here (search, sort, filter, paging) works on those in the browser, so it answers at once.
-// On a phone each row becomes a small card (see the .yyc-audit rules in src/ui/GlobalStyles.jsx).
+// The Activity table (Users screen, admins): who did what, and when, in the same look as the People tab: number tiles, a search with chips, and a table with a heading band.
+// A real table: click-to-sort headings, an action filter, a date filter, paging. The server sends the latest 1000 entries; everything here (search, sort, filter, paging)
+// works on those in the browser, so it answers at once. In a narrow room each row becomes a small card (see the .yyc-audit rules in src/ui/GlobalStyles.jsx).
 import { useMemo, useState } from "react";
 import { P } from "../theme.js";
 import { Icon } from "../ui/Icon.jsx";
+import { timeAgo } from "../timeAgo.js";
 
 const ACTION_LABEL = {
   request: "Asked for access", invite: "Invited a person", create: "Created an account", approve: "Approved a request", reject: "Rejected a request", reject_all: "Rejected all requests",
@@ -16,6 +17,11 @@ const ACTION_LABEL = {
 const DANGER = new Set(["doc_delete", "record_delete", "disable", "reject", "reject_all", "gap_clear"]);
 const GOOD = new Set(["doc_create", "doc_import", "doc_restore", "record_restore", "enable", "approve", "create", "invite"]);
 const toneOf = (a) => (DANGER.has(a) ? "danger" : GOOD.has(a) ? "good" : "plain");
+const ACTION_ICON = {
+  request: "mail", invite: "mail", create: "plus", approve: "checkCircle", reject: "ban", reject_all: "ban", role: "user", disable: "ban", enable: "checkCircle", reset: "mail", temp_password: "key", password_changed: "key",
+  doc_create: "plus", doc_edit: "pencil", doc_import: "upload", doc_delete: "trash", doc_restore: "undo", record_edit: "pencil", record_delete: "trash", record_restore: "undo",
+  web_search: "globe", levers_change: "sliders", levers_merge: "sliders", recategorize: "tag", gap_clear: "trash", index_repair: "spark",
+};
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 function trailDetail(e) {
@@ -44,24 +50,19 @@ const PRESETS = [
   { id: "7", label: "Last 7 days", days: 7 }, { id: "30", label: "Last 30 days", days: 30 }, { id: "90", label: "Last 90 days", days: 90 },
   { id: "all", label: "Everything kept", days: 0 }, { id: "custom", label: "Pick dates…", days: 0 },
 ];
+const DEFAULT_PRESET = "90";
 const PAGE_SIZES = [10, 25, 50, 100];
 const SORTS = [["at:desc", "Newest first"], ["at:asc", "Oldest first"], ["admin:asc", "Person A to Z"], ["action:asc", "Action A to Z"]];
-const fmt = (iso) => (iso ? new Date(iso).toLocaleString("en-MY") : "");
-const ago = (ts, now) => {
-  const s = Math.max(0, Math.round((now - ts) / 1000));
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  const d = Math.floor(s / 86400);
-  return d === 1 ? "yesterday" : `${d} days ago`;
-};
+const fmt = (iso) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+const hue = (s) => `av${[...String(s || "?")].reduce((a, c) => a + c.charCodeAt(0), 0) % 4}`; // the same colours as the People avatars
 const keepText = (days) => (days % 365 === 0 ? plural(days / 365, "year", "years") : plural(days, "day", "days"));
 
 export function ActivityTable({ events, retentionDays }) {
   const [now] = useState(() => Date.now());
   const [q, setQ] = useState("");
   const [action, setAction] = useState("all");
-  const [preset, setPreset] = useState("90");
+  const [preset, setPreset] = useState(DEFAULT_PRESET);
+  const [removals, setRemovals] = useState(false); // the Removals tile: only deletions, disabled accounts and rejections
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [sort, setSort] = useState({ key: "at", dir: "desc" });
@@ -74,6 +75,13 @@ export function ActivityTable({ events, retentionDays }) {
     return { e, ts, admin, label, detail, hay: `${admin} ${e.actor || ""} ${label} ${e.action} ${detail} ${fmt(e.at)}`.toLowerCase() };
   }), [events]);
 
+  const stats = useMemo(() => ({
+    entries: events.length,
+    week: rows.filter((r) => r.ts >= now - 7 * DAY).length,
+    removals: rows.filter((r) => toneOf(r.e.action) === "danger").length,
+    people: new Set(events.map((e) => e.actor || e.actorName).filter(Boolean)).size,
+  }), [rows, events, now]);
+
   const actionsPresent = useMemo(() => [...new Set(events.map((e) => e.action))].sort((a, b) => (ACTION_LABEL[a] || a).localeCompare(ACTION_LABEL[b] || b)), [events]);
 
   const start = preset === "custom" ? (from ? new Date(`${from}T00:00:00`).getTime() : -Infinity) : (PRESETS.find((p) => p.id === preset)?.days ? now - PRESETS.find((p) => p.id === preset).days * DAY : -Infinity);
@@ -81,17 +89,17 @@ export function ActivityTable({ events, retentionDays }) {
   const needle = q.trim().toLowerCase();
 
   const shown = useMemo(() => {
-    const out = rows.filter((r) => (action === "all" || r.e.action === action) && r.ts >= start && r.ts <= end && (!needle || r.hay.includes(needle)));
+    const out = rows.filter((r) => (action === "all" || r.e.action === action) && (!removals || toneOf(r.e.action) === "danger") && r.ts >= start && r.ts <= end && (!needle || r.hay.includes(needle)));
     const sgn = sort.dir === "asc" ? 1 : -1;
     const val = (r) => (sort.key === "at" ? r.ts : sort.key === "admin" ? r.admin.toLowerCase() : sort.key === "action" ? r.label.toLowerCase() : r.detail.toLowerCase());
     return out.sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * sgn || b.ts - a.ts; });
-  }, [rows, action, start, end, needle, sort]);
+  }, [rows, action, removals, start, end, needle, sort]);
 
   const pages = Math.max(1, Math.ceil(shown.length / size));
   const cur = Math.min(page, pages - 1);
   const slice = shown.slice(cur * size, cur * size + size);
-  const filtered = action !== "all" || needle !== "" || preset !== "90";
-  const clear = () => { setQ(""); setAction("all"); setPreset("90"); setFrom(""); setTo(""); setPage(0); };
+  const filtered = action !== "all" || needle !== "" || preset !== DEFAULT_PRESET || removals;
+  const clear = () => { setQ(""); setAction("all"); setPreset(DEFAULT_PRESET); setRemovals(false); setFrom(""); setTo(""); setPage(0); };
   const toggle = (key) => { setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "at" ? "desc" : "asc" })); setPage(0); };
   const header = (key, label) => (
     <th scope="col" aria-sort={sort.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
@@ -100,80 +108,99 @@ export function ActivityTable({ events, retentionDays }) {
       </button>
     </th>
   );
-  const badge = (a) => { const t = toneOf(a); return <span className={`yyc-audit-badge is-${t}`}>{ACTION_LABEL[a] || a}</span>; };
+  const badge = (a) => <span className={`yyc-audit-badge is-${toneOf(a)}`}><Icon name={ACTION_ICON[a] || "file"} size={16} /><span>{ACTION_LABEL[a] || a}</span></span>;
 
   if (events.length === 0) return <div className="yyc-audit-empty">No activity has been recorded yet. Changes made by admins appear here.</div>;
 
+  const tile = (label, n, { on, onClick, attn, info }) => info
+    ? <div className="yyc-ppl-tile is-info"><b>{n}</b><span>{label}</span></div>
+    : <button type="button" className={`yyc-ppl-tile ${attn ? "is-attn" : ""}`} aria-pressed={on} onClick={onClick}><b>{n}</b><span>{label}</span></button>;
+  const tileAll = !removals && preset !== "7";
+
   return (
-    <div className="yyc-audit-card">
-      <div className="yyc-audit-bar">
-        <div className="yyc-audit-search">
-          <Icon name="search" size={15} />
-          <input type="search" className="yyc-input" placeholder="Search by person, action or details" aria-label="Search the activity" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
-        </div>
-        <label className="yyc-audit-field"><span>Action</span>
-          <select className="yyc-input" aria-label="Action" value={action} onChange={(e) => { setAction(e.target.value); setPage(0); }}>
+    <div className="yyc-audit-root yyc-ppl">
+      <div className="yyc-ppl-tiles">
+        {tile("Entries", stats.entries, { on: tileAll, onClick: () => { setRemovals(false); setPreset(DEFAULT_PRESET); setPage(0); } })}
+        {tile("Last 7 days", stats.week, { on: preset === "7", onClick: () => { setPreset(preset === "7" ? DEFAULT_PRESET : "7"); setPage(0); } })}
+        {tile("Removals", stats.removals, { on: removals, attn: true, onClick: () => { setRemovals(!removals); setPage(0); } })}
+        {tile("People active", stats.people, { info: true })}
+      </div>
+      <div className="yyc-ppl-toolbar">
+        <label className="yyc-ppl-search">
+          <Icon name="search" size={16} />
+          <input type="search" placeholder="Search the activity" aria-label="Search the activity" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+        </label>
+        <span className="yyc-pillsel">
+          <select aria-label="Action" value={action} onChange={(e) => { setAction(e.target.value); setPage(0); }}>
             <option value="all">All actions</option>
             {actionsPresent.map((a) => <option key={a} value={a}>{ACTION_LABEL[a] || a}</option>)}
           </select>
-        </label>
-        <label className="yyc-audit-field"><span>Date</span>
-          <select className="yyc-input" aria-label="Date" value={preset} onChange={(e) => { setPreset(e.target.value); setPage(0); }}>
-            {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+          <Icon name="chevronDown" size={14} />
+        </span>
+        <span className="yyc-pillsel is-sort">
+          <select aria-label="Sort" value={`${sort.key}:${sort.dir}`} onChange={(e) => { const [key, dir] = e.target.value.split(":"); setSort({ key, dir }); setPage(0); }}>
+            {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            {!SORTS.some(([v]) => v === `${sort.key}:${sort.dir}`) && <option value={`${sort.key}:${sort.dir}`}>Custom order</option>}
           </select>
-        </label>
+          <Icon name="chevronDown" size={14} />
+        </span>
+        <div className="yyc-ppl-seg" role="group" aria-label="Date">
+          {PRESETS.map((p) => <button key={p.id} type="button" aria-pressed={preset === p.id} onClick={() => { setPreset(p.id); setPage(0); }}>{p.label}</button>)}
+        </div>
         {preset === "custom" && (
           <>
             <label className="yyc-audit-field"><span>From</span><input type="date" className="yyc-input" aria-label="From" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPage(0); }} /></label>
             <label className="yyc-audit-field"><span>To</span><input type="date" className="yyc-input" aria-label="To" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPage(0); }} /></label>
           </>
         )}
-        <label className="yyc-audit-field yyc-audit-sortsel"><span>Sort</span>
-          <select className="yyc-input" aria-label="Sort" value={`${sort.key}:${sort.dir}`} onChange={(e) => { const [key, dir] = e.target.value.split(":"); setSort({ key, dir }); setPage(0); }}>
-            {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            {!SORTS.some(([v]) => v === `${sort.key}:${sort.dir}`) && <option value={`${sort.key}:${sort.dir}`}>Custom order</option>}
-          </select>
-        </label>
         {filtered && <button type="button" className="yyc-btn-secondary yyc-audit-clear" onClick={clear}>Clear filters</button>}
       </div>
 
-      {shown.length === 0 ? (
-        <div className="yyc-audit-empty">Nothing matches. {filtered ? "Try a wider date range, or clear the filters." : ""}</div>
-      ) : (
-        <div className="yyc-audit-wrap" tabIndex={0} role="region" aria-label="Activity table">
-          <table className="yyc-audit">
-            <thead><tr>{header("at", "Date")}{header("admin", "Person")}{header("action", "Action")}{header("detail", "Details")}</tr></thead>
-            <tbody>
-              {slice.map((r) => (
-                <tr key={r.e.id}>
-                  <td data-label="Date" className="yyc-audit-date" title={fmt(r.e.at)}><span>{fmt(r.e.at)}</span><small>{ago(r.ts, now)}</small></td>
-                  <td data-label="Person" title={r.e.actor || ""}><span className="yyc-audit-who">{r.admin}</span>{r.e.actorName && r.e.actor ? <small>{r.e.actor}</small> : null}</td>
-                  <td data-label="Action">{badge(r.e.action)}</td>
-                  <td data-label="Details">{r.detail || "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <div className="yyc-audit-card">
+        {shown.length === 0 ? (
+          <div className="yyc-audit-empty" style={{ margin: 14 }}>Nothing matches. {filtered ? "Try a wider date range, or clear the filters." : ""}</div>
+        ) : (
+          <div className="yyc-audit-wrap" tabIndex={0} role="region" aria-label="Activity table">
+            <table className="yyc-audit">
+              <colgroup><col style={{ width: 268 }} /><col style={{ width: 224 }} /><col /><col style={{ width: 170 }} /></colgroup>
+              <thead><tr>{header("admin", "Person")}{header("action", "Action")}{header("detail", "Details")}{header("at", "When")}</tr></thead>
+              <tbody>
+                {slice.map((r) => (
+                  <tr key={r.e.id}>
+                    <td data-label="Person" className="yyc-audit-c-who" title={r.e.actor || ""}>
+                      <div className="yyc-audit-person">
+                        <span className={`yyc-ppl-avatar ${hue(r.e.actor || r.admin)}`} aria-hidden="true">{(r.admin || "?")[0].toUpperCase()}</span>
+                        <div className="yyc-audit-who">{r.admin}{r.e.actorName && r.e.actor ? <small>{r.e.actor}</small> : null}</div>
+                      </div>
+                    </td>
+                    <td data-label="Action" className="yyc-audit-c-action">{badge(r.e.action)}</td>
+                    <td data-label="Details" className="yyc-audit-c-detail">{r.detail || "-"}</td>
+                    <td data-label="When" className="yyc-audit-c-when yyc-audit-when" title={fmt(r.e.at)}><b>{timeAgo(r.e.at, now)}</b>{fmt(r.e.at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-      <div className="yyc-audit-foot">
-        <div role="status" aria-live="polite" className="yyc-audit-count">
-          {shown.length === 0 ? "0 entries" : `Showing ${cur * size + 1}-${Math.min(shown.length, cur * size + size)} of ${shown.length}`}{shown.length !== events.length ? ` (${events.length} in total)` : ""}
+        <div className="yyc-audit-foot">
+          <div role="status" aria-live="polite" className="yyc-audit-count">
+            {shown.length === 0 ? "0 entries" : `Showing ${cur * size + 1}-${Math.min(shown.length, cur * size + size)} of ${shown.length}`}{shown.length !== events.length ? ` (${events.length} in total)` : ""}
+          </div>
+          <label className="yyc-audit-rows">Rows per page
+            <select className="yyc-input" aria-label="Rows per page" value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(0); }}>
+              {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+          <div className="yyc-audit-pager">
+            <button type="button" className="yyc-btn-secondary" onClick={() => setPage(cur - 1)} disabled={cur === 0}>Previous</button>
+            <span aria-live="polite">Page {cur + 1} of {pages}</span>
+            <button type="button" className="yyc-btn-secondary" onClick={() => setPage(cur + 1)} disabled={cur >= pages - 1}>Next</button>
+          </div>
         </div>
-        <label className="yyc-audit-rows">Rows per page
-          <select className="yyc-input" aria-label="Rows per page" value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(0); }}>
-            {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </label>
-        <div className="yyc-audit-pager">
-          <button type="button" className="yyc-btn-secondary" onClick={() => setPage(cur - 1)} disabled={cur === 0}>Previous</button>
-          <span aria-live="polite">Page {cur + 1} of {pages}</span>
-          <button type="button" className="yyc-btn-secondary" onClick={() => setPage(cur + 1)} disabled={cur >= pages - 1}>Next</button>
+        <div className="yyc-audit-note" style={{ color: P.faint }}>
+          {retentionDays > 0 ? `Entries are kept for ${keepText(retentionDays)}, then removed automatically.` : "Entries are kept for as long as the database exists."} The latest 1000 are loaded here.
         </div>
-      </div>
-      <div className="yyc-audit-note" style={{ color: P.faint }}>
-        {retentionDays > 0 ? `Entries are kept for ${keepText(retentionDays)}, then removed automatically.` : "Entries are kept for as long as the database exists."} The latest 1000 are loaded here.
       </div>
     </div>
   );
