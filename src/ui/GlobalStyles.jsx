@@ -255,7 +255,7 @@ export function GlobalStyles() {
       .yyc-lever-picker-count { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: ${P.wash}; color: ${P.sub}; }
       .yyc-lever-picker-item.is-active .yyc-lever-picker-count { background: ${P.crimson}; color: #fff; }
       .yyc-lever-picker-foot { display: flex; gap: 8px; justify-content: space-between; margin-top: 16px; padding-top: 14px; border-top: 1px solid ${P.line}; }
-      .yyc-chat-wrap { background: ${P.card}; border: 1px solid ${P.line}; border-radius: 16px; box-shadow: ${P.s1}; display: flex; flex-direction: column; height: calc(100vh - 160px); min-height: 440px; max-height: 720px; overflow: hidden; }
+      .yyc-chat-wrap { background: ${P.card}; border: 1px solid ${P.line}; border-radius: 16px; box-shadow: ${P.s1}; display: flex; flex-direction: column; height: calc(100vh - 112px); height: calc(100dvh - 112px); min-height: 440px; overflow: hidden; } /* fills the screen: about 79px of page above it and 20px below, so about 33px of air under it */
       @media (max-width: 899px) { .yyc-chat-wrap { height: auto; min-height: 500px; max-height: none; } }
       .yyc-chat-scroll { flex: 1; overflow-y: auto; padding: 22px; display: flex; flex-direction: column; gap: 18px; scroll-behavior: smooth; }
       .yyc-msg-row { display: flex; gap: 10px; align-items: flex-start; }
@@ -721,7 +721,7 @@ export function GlobalStyles() {
         .yyc-modal-backdrop { padding: 0; align-items: flex-end; }
         .yyc-modal { width: 100% !important; max-width: 100% !important; max-height: 92dvh; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom); }
         .yyc-modal-head { padding: 16px 18px; }
-        .yyc-chat-wrap { min-height: calc(100dvh - 250px); }
+        .yyc-chat-wrap { min-height: calc(100dvh - 220px); } /* ends just above the bottom bar (the page keeps 90px free for it), so an empty chat fills the screen and the page does not scroll */
         .yyc-chat-scroll { padding: 16px 14px; }
         .yyc-toasts { bottom: calc(84px + env(safe-area-inset-bottom)); }
       }
