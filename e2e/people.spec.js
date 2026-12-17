@@ -67,13 +67,16 @@ for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 667 }]) 
     await expect(row(page, 'owner@').getByText('Admin', { exact: true })).toBeVisible();
     // no button of its own for the risky actions
     await expect(page.getByRole('button', { name: /^(Temporary password|Disable|Enable)$/ })).toHaveCount(0);
-    // the role control and the status label are the same height, in every row
+    // the role control and the status label sit on one line, in every row. A status text that is too long for its fixed cell wraps INSIDE it and the tag grows
+    // taller (it depends on the font of the machine), so the heights are only the same where the two cells stretch together: in the narrow card.
     for (const email of ['sarah.tan', 'daniel.lim', 'kevin.wong']) {
       const r = row(page, email);
       const a = await r.locator('.yyc-ppl-role').boundingBox();
       const b = await r.locator('.yyc-ppl-badge').boundingBox();
-      expect(Math.abs(a.height - b.height), email).toBeLessThanOrEqual(1);
-      expect(Math.abs((a.y + a.height / 2) - (b.y + b.height / 2)), email).toBeLessThanOrEqual(1.5); // and on one line
+      expect(Math.abs((a.y + a.height / 2) - (b.y + b.height / 2)), email).toBeLessThanOrEqual(1.5);
+      expect(a.height, email).toBeGreaterThanOrEqual(32);
+      expect(b.height, email).toBeGreaterThanOrEqual(32);
+      if (size.width < 760) expect(Math.abs(a.height - b.height), email).toBeLessThanOrEqual(1);
     }
     // one row is one block: the menu button stays inside the row, and the page does not scroll sideways
     const rb = await row(page, 'sarah.tan').boundingBox();
@@ -347,4 +350,16 @@ test('PEO-14 "last active" is short words with the exact time as a tooltip; some
   await expect(seen('daniel.lim')).toHaveText('Never');
   await expect(seen('kevin.wong')).toHaveAttribute('title', /2\/12\/2026|12\/2\/2026|Dec/);
   await expect(seen('daniel.lim')).toHaveAttribute('title', 'Has not signed in yet');
+});
+
+test('PEO-15 1280px: when a status text is too long for its cell it wraps inside the tag, which grows taller but not wider, and stays centred beside the role', async ({ page }) => {
+  await open(page, { width: 1280, height: 800 });
+  await page.addStyleTag({ content: '.yyc-ppl-badge { font-size: 22px !important; }' }); // forces the wrap whatever font the machine has
+  const r = row(page, 'daniel.lim');
+  const a = await r.locator('.yyc-ppl-role').boundingBox();
+  const b = await r.locator('.yyc-ppl-badge').boundingBox();
+  expect(Math.round(b.width), 'the tag does not get wider').toBe(200);
+  expect(b.height, 'the tag grows taller').toBeGreaterThan(a.height + 10);
+  expect(Math.abs((a.y + a.height / 2) - (b.y + b.height / 2)), 'still centred beside the role').toBeLessThanOrEqual(1.5);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
 });
