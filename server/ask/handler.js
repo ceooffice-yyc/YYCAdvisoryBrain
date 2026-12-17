@@ -56,7 +56,7 @@ const withTimeout = (promise, ms) => Promise.race([promise, new Promise((_, reje
 
 /* Writes the ask log row and, for a question the library could not answer, the Gap list entry. The two are independent and both
    best-effort: a failure here is logged but never breaks the answer. -> { logId, gapLogged } */
-async function recordAsk(sb, env, user, question, result, error, now) {
+async function recordAsk(sb, env, user, question, result, error, now, regenerate = false) {
   const out = { logId: null, gapLogged: false };
   if (result && result.kind === 'answer' && result.answerable === false) { // the content team's list (the Gap tab)
     try {
@@ -78,7 +78,7 @@ async function recordAsk(sb, env, user, question, result, error, now) {
       citations: result ? result.citations : null,
       retrieved: result ? result.retrieved : null,
       unsupported: result ? result.unsupportedFigures || [] : [],
-      trace: result ? result.trace || null : null,
+      trace: result ? (regenerate && result.trace ? { ...result.trace, regenerate: true } : result.trace || null) : null, // a "Regenerate" is marked in the trace (no new column), so it can be told apart from a new question
       ms: result && result.trace && result.trace.ms ? result.trace.ms.total : null,
       error: error ? String(error).slice(0, 500) : null,
     };
@@ -165,7 +165,7 @@ async function answerAsk(req, opts) {
       await logEvent(sb, user.email, 'web_search', f.asked || null, { issue: web.issue || null, status: web.status, sources: (web.sources || []).length, model: web.model || null, ms: web.ms || null });
     }
     if (web && web.status && result.trace) result.trace = { ...result.trace, web: { status: web.status, company: web.company && web.company.asked, sources: (web.sources || []).length, model: web.model } };
-    const rec = result.kind === 'greeting' || webOnly ? {} : await recordAsk(sb, env, user, question, result, null, now); // a "hello" is not worth a row
+    const rec = result.kind === 'greeting' || webOnly ? {} : await recordAsk(sb, env, user, question, result, null, now, body.regenerate === true); // a "hello" is not worth a row
     return json(200, clientResult(result, rec, web));
   } catch (e) {
     const kind = e instanceof LlmError || e instanceof AskError ? e.kind : 'internal';

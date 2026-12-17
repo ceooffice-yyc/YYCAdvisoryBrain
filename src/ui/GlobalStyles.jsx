@@ -377,7 +377,9 @@ export function GlobalStyles() {
       .yyc-think-detail { margin-top: 2px; line-height: 1.5; overflow-wrap: anywhere; }
       .yyc-turn-btn { margin-top: 4px; min-height: 28px; padding: 2px 8px; border: 0; border-radius: 8px; background: none; color: ${P.sub}; font-family: inherit; font-size: 12px; font-weight: 600; text-decoration: underline; cursor: pointer; }
       .yyc-turn-btn:hover { color: ${P.brandText}; }
-      @media (max-width: 899px) { .yyc-turn-btn { min-height: 44px; min-width: 44px; } }
+      .yyc-turn-icon { margin-top: 4px; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: ${P.sub}; cursor: pointer; }
+      .yyc-turn-icon:hover { background: ${P.wash}; color: ${P.brandText}; }
+      @media (max-width: 899px) { .yyc-turn-btn { min-height: 44px; min-width: 44px; } .yyc-turn-icon { width: 44px; height: 44px; } }
       .yyc-stop-icon { width: 14px; height: 14px; border-radius: 3px; background: currentColor; }
       .yyc-draft-row { scroll-margin-bottom: calc(140px + env(safe-area-inset-bottom)); } /* clear of the phone menu and "Stop" when the page follows the words */
       /* on a phone the page scrolls as the answer grows, so "Stop" floats above the bottom menu to stay within reach */
@@ -644,7 +646,8 @@ export function GlobalStyles() {
       .yyc-src-list a { color: ${P.brandText}; text-decoration: underline; }
       .yyc-web-queries { margin-top: 8px; font-size: 11.5px; color: ${P.sub}; overflow-wrap: anywhere; }
       @media (max-width: 899px) { .yyc-tb-btn { width: 44px; height: 44px; } .yyc-src-btn { min-height: 44px; } .yyc-msg-actions .yyc-chip-btn { min-width: 44px; justify-content: center; } }
-      @media (max-width: 640px) { .yyc-msg-actions .yyc-copy-label { display: none; } .yyc-msg-actions .yyc-chip-btn { padding: 6px 12px; } .yyc-src-counts { display: none; } .yyc-src-total { display: inline; } .yyc-msg-actions { gap: 4px; } .yyc-msg-actions .yyc-src-btn { gap: 4px; padding: 6px 8px; } }
+      @media (max-width: 640px) { .yyc-msg-actions { margin-left: -42px; } /* five buttons: the toolbar uses the full width, under the avatar too */
+      .yyc-msg-actions .yyc-copy-label { display: none; } .yyc-msg-actions .yyc-chip-btn { padding: 6px 12px; } .yyc-src-counts { display: none; } .yyc-src-total { display: inline; } .yyc-msg-actions { gap: 4px; } .yyc-msg-actions .yyc-src-btn { gap: 4px; padding: 6px 8px; } }
       .yyc-chip-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 13px; border-radius: 999px; border: 1px solid ${P.lineDark}; background: ${P.card}; color: ${P.sub}; font-family: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; }
       .yyc-chip-btn:hover { background: ${P.wash}; border-color: ${P.ink}; color: ${P.ink}; }
       .yyc-chip-btn.is-done { color: ${P.greenText}; border-color: ${P.green}; }

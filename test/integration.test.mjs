@@ -93,3 +93,16 @@ test('end to end: a refused question lands on the gap list and the log says why 
   assert.equal(db.log.inserts.ask_log[0].answerable, false);
   assert.equal(llm.prompts.length, 1); // only the question analysis ran: nothing to answer from, so no answer call was spent
 });
+
+test('a regenerated answer is marked in the ask log trace, and an ordinary question is not', async () => {
+  const run = async (extra) => {
+    const db = fakeDb({ rpc: () => ({ data: indexedRows, error: null }) });
+    const llm = recordingLlm((p) => ({ answerable: true, answer: `Not mandatory: a lawyer advised the founders against a 50:50 split to avoid a deadlock, so Sam held 50.5% and Lee 49.5%. [${(p.match(/\[(C\d+)\] \(section: Shareholder Strategy\)/) || [])[1]}]` }));
+    const out = await ask(db, llm, { question: 'is it mandatory to avoid 50 50 ownership', history: [], ...extra });
+    assert.equal(out.status, 200);
+    return db.log.inserts.ask_log[0];
+  };
+  assert.equal((await run({ regenerate: true })).trace.regenerate, true);
+  assert.equal(((await run({})).trace || {}).regenerate, undefined);
+  assert.equal(((await run({ regenerate: 'yes' })).trace || {}).regenerate, undefined); // only a real true counts
+});

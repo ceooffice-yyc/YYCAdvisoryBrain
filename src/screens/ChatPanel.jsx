@@ -219,33 +219,38 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
   useEffect(() => () => revealRef.current?.stop(), []);
 
   /* the materials already given since the last real question, so that "got more?" brings different ones */
-  const alreadyGiven = () => {
-    const from = msgs.findLastIndex((m) => m.role === "user" && !isMore(m.text));
-    return from < 0 ? [] : [...new Set(msgs.slice(from + 1).flatMap((m) => (m.citations || []).map((c) => c.doc_id)))].filter(Boolean).slice(0, 40);
+  const alreadyGiven = (list = msgs) => {
+    const from = list.findLastIndex((m) => m.role === "user" && !isMore(m.text));
+    return from < 0 ? [] : [...new Set(list.slice(from + 1).flatMap((m) => (m.citations || []).map((c) => c.doc_id)))].filter(Boolean).slice(0, 40);
   };
 
-  const send = async (forcedText) => {
-    const question = (typeof forcedText === "string" ? forcedText : q).trim();
+  /* opts.regenerate: answer the last question again. The question stays, the old answer is replaced when the new one arrives (and kept if it fails), and what is typed in the box is left alone. */
+  const send = async (forcedText, opts = {}) => {
+    const at = msgs.findLastIndex((m) => m.role === "user");
+    const regen = opts.regenerate === true && at >= 0;
+    const question = (regen ? msgs[at].text : typeof forcedText === "string" ? forcedText : q).trim();
     if (!question || busy) return;
-    setQ("");
+    if (!regen) setQ("");
+    const before = regen ? msgs.slice(0, at + 1) : msgs; // the conversation as it was when the question was first asked, with the question itself
     if (isSmallTalk(question)) {
       setMsgs((m) => [...m, { role: "user", text: question }, { role: "ai", text: smallTalkReply(question, lang), greeting: true }]);
       return; // no search, no AI call, no log entry
     }
     const typed = taggedDocs.filter((td) => question.includes(td.title));
-    const tags = typed.length ? typed : namesAnother(question, index, carried, levers) ? [] : carried;
-    setMsgs((m) => [...m, { role: "user", text: question, tags }]);
+    const tags = regen ? (msgs[at].tags || []) : typed.length ? typed : namesAnother(question, index, carried, levers) ? [] : carried;
+    if (!regen) setMsgs((m) => [...m, { role: "user", text: question, tags }]);
     setBusy(true);
     const payload = {
       question,
       // error and "Stopped" lines are not part of the conversation
-      history: msgs.filter((m) => !m.failed && !(m.stopped && m.refused)).slice(-4).map((m) => ({ role: m.role, text: m.text || "" })),
+      history: msgs.slice(0, regen ? at : msgs.length).filter((m) => !m.failed && !(m.stopped && m.refused)).slice(-4).map((m) => ({ role: m.role, text: m.text || "" })),
       taggedIds: tags.map((tag) => tag.id),
-      ...(isMore(question) ? { seenIds: alreadyGiven() } : {}),
+      ...(isMore(question) ? { seenIds: alreadyGiven(before) } : {}),
+      ...(regen ? { regenerate: true } : {}),
       ...(webActive ? { web: true } : {}), // only when the switch is on: otherwise nothing online is ever asked
       ...(company ? { lastCompany: company } : {}),
     };
-    setTaggedDocs([]);
+    if (!regen) setTaggedDocs([]);
     const signal = begin();
     const run = follow(signal);
     try {
@@ -258,10 +263,10 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
       // materials recognised by name are kept like @ tags: shown above the input, carried to the follow-up, removable
       if (!tags.length && r.named?.length) setMsgs((m) => { const at = m.findLastIndex((x) => x.role === "user"); return m.map((x, k) => (k === at ? { ...x, tags: r.named } : x)); });
       if (!r.answerable) {
-        setMsgs((m) => [...m, { role: "ai", refused: true, text: t.refused, closest: r.closest, retrieved: r.retrieved, logId: r.logId, web: r.web, ...run.made(r) }]);
+        setMsgs((m) => [...(regen ? m.slice(0, at + 1) : m), { role: "ai", refused: true, text: t.refused, closest: r.closest, retrieved: r.retrieved, logId: r.logId, web: r.web, ...run.made(r) }]);
         if (!r.gapLogged) await window.db.gapAdd(question); // on the hosted site the server has already put it on the Gap list
       } else {
-        setMsgs((m) => [...m, { role: "ai", text: r.text, marked: r.marked, citations: r.citations, evidence: r.evidence, retrieved: r.retrieved, unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, logId: r.logId, greeting: r.kind === "greeting" || r.kind === "library", followups: r.followups, web: r.web, ...run.made(r) }]);
+        setMsgs((m) => [...(regen ? m.slice(0, at + 1) : m), { role: "ai", text: r.text, marked: r.marked, citations: r.citations, evidence: r.evidence, retrieved: r.retrieved, unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, logId: r.logId, greeting: r.kind === "greeting" || r.kind === "library", followups: r.followups, web: r.web, ...run.made(r) }]);
       }
     } catch (e) {
       if (!signal.aborted) { const kept = partial(); setMsgs((m) => [...m, ...kept, { role: "ai", refused: true, failed: true, text: describeAskError(e, t) }]); }
@@ -394,8 +399,8 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
                     </div>
                   )}
                   {m.role === "ai" && m.stopped && !m.refused && <div className="yyc-ans-note">{t.stoppedNote}</div>}
-                  {i === lastAsked && !busy && <button type="button" className="yyc-turn-btn" onClick={editLast}>{t.editAsk}</button>}
-                  {m.failed && i === msgs.length - 1 && !busy && lastAsked >= 0 && <button type="button" className="yyc-turn-btn" onClick={() => send(msgs[lastAsked].text)}>{t.retryAsk}</button>}
+                  {i === lastAsked && !busy && <button type="button" className="yyc-turn-icon" title={t.editAsk} aria-label={t.editAsk} onClick={editLast}><Icon name="pencil" size={15} /></button>}
+                  {m.failed && i === msgs.length - 1 && !busy && lastAsked >= 0 && <button type="button" className="yyc-turn-btn" onClick={() => send("", { regenerate: true })}>{t.retryAsk}</button>}
                   {m.role === "ai" && m.thinking && <ThinkingSummary t={t} thinking={m.thinking} />}
                   {m.role === "ai" && m.web && <WebResearch web={m.web} t={t} busy={busy} onRerun={(c) => rerunWeb(i, c)} onFind={findSolutions} />}
                   {m.role === "ai" && (canCopy(m) || m.logId || sourceCounts(m, t).any) && (
@@ -403,6 +408,9 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
                       {canCopy(m) && (
                         <CopyButton className="yyc-chip-btn" showLabel label="Copy answer" done="Answer copied with its sources"
                           getText={() => formatAnswer({ question: msgs[i - 1] && msgs[i - 1].role === "user" ? msgs[i - 1].text : "", answer: m.text, citations: m.citations, web: m.web, disclaimer: needsDisclaimer(m) ? t.aiDisclaimer : "", titleOf: (id) => (index.find((d) => d.id === id) || {}).title })} />
+                      )}
+                      {i === msgs.length - 1 && !busy && lastAsked >= 0 && !m.refused && !m.greeting && !m.stopped && !m.failed && (
+                        <button type="button" className="yyc-tb-btn" title={t.regenerate} aria-label={t.regenerate} onClick={() => send("", { regenerate: true })}><Icon name="refresh" size={15} /></button>
                       )}
                       {m.logId && (
                         <>

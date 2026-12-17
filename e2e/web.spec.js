@@ -277,15 +277,16 @@ for (const [w, h] of [[375, 667], [1280, 800]]) {
     await expect(page.getByText('Was this useful?')).toHaveCount(0);
     await expect(page.locator('.yyc-why-toggle')).toHaveCount(0);
 
-    // one toolbar, one row: Copy, Helpful, Not helpful, Sources
+    // one toolbar, one row: Copy, Regenerate, Helpful, Not helpful, Sources
     const bar = page.locator('.yyc-msg-actions');
     const copy = bar.getByRole('button', { name: 'Copy answer' });
     const up = bar.getByRole('button', { name: 'Helpful', exact: true });
     const down = bar.getByRole('button', { name: 'Not helpful', exact: true });
     const sources = bar.getByRole('button', { name: /^Sources/ });
-    for (const b of [copy, up, down, sources]) await expect(b).toBeVisible();
-    const tops = await Promise.all([copy, up, down, sources].map((b) => b.evaluate((e) => Math.round(e.getBoundingClientRect().top))));
-    expect(Math.max(...tops) - Math.min(...tops), 'all four sit on one row').toBeLessThanOrEqual(6);
+    const again = bar.getByRole('button', { name: 'Regenerate answer' });
+    for (const b of [copy, again, up, down, sources]) await expect(b).toBeVisible();
+    const tops = await Promise.all([copy, again, up, down, sources].map((b) => b.evaluate((e) => Math.round(e.getBoundingClientRect().top))));
+    expect(Math.max(...tops) - Math.min(...tops), 'all five sit on one row').toBeLessThanOrEqual(6);
     if (w >= 900) { await expect(sources).toContainText('2 library'); await expect(sources).toContainText('2 online'); } // a phone shows the total instead, so the four buttons fit on one row
     else await expect(sources).toContainText('4');
     await expect(sources).toHaveAttribute('aria-expanded', 'false');
@@ -329,7 +330,7 @@ for (const [w, h] of [[375, 667], [1280, 800]]) {
   });
 }
 
-test('WEB-10 an answer with no sources and no rating has just the Copy button, and a greeting has no toolbar at all', async ({ browser }) => {
+test('WEB-10 an answer with no sources and no rating has just Copy and Regenerate, and a greeting has no toolbar at all', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   await signedInAs(page);
@@ -341,8 +342,9 @@ test('WEB-10 an answer with no sources and no rating has just the Copy button, a
   await send(page, 'Tell me something short');
   await expect(page.getByText('A short answer.')).toBeVisible({ timeout: 15_000 });
   const bar = page.locator('.yyc-msg-actions').last();
-  await expect(bar.getByRole('button')).toHaveCount(1);
+  await expect(bar.getByRole('button')).toHaveCount(2);
   await expect(bar.getByRole('button', { name: 'Copy answer' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Regenerate answer' })).toBeVisible();
   await ctx.close();
 });
 
