@@ -1,5 +1,6 @@
 // The answer while it is still being written. The AI replies with JSON ({"answerable":..,"answer":"..","followups":[..]}), so the text so far
 // is read out of the unfinished reply. Nothing is shown unless the AI has already said it can answer. PURE JavaScript (server and browser).
+import { SOURCE_TAG, HALF_TAG, normalizeTags } from './tags.js';
 
 const ESCAPES = { n: '\n', t: '\t', r: '', b: '', f: '', '"': '"', '\\': '\\', '/': '/' };
 
@@ -20,7 +21,7 @@ export function partialAnswer(content) {
     } else out += ESCAPES[next] ?? next;
   }
   // the source tags ([C2], [R3]) are not for the reader, including one that is only half written
-  return closeMarks(out.replace(/ ?\[[CR]\d{1,2}\]/gi, '').replace(/ ?\[(?:[CR]\d{0,2})?$/i, ''));
+  return closeMarks(normalizeTags(out).replace(new RegExp(` ?${SOURCE_TAG.source}`, 'gi'), '').replace(new RegExp(` ?${HALF_TAG.source}`, 'i'), ''));
 }
 
 /* bold or a heading that is only half written must not show its ** or ### */

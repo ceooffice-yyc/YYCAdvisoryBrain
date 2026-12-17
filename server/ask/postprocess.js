@@ -6,8 +6,7 @@
 
 import { tokenizeQuery, bm25Rank, bestExcerpt } from './text.js';
 import { unsupportedFigures } from './verify.js';
-
-const TAG = /\[([CR])(\d{1,2})\]/gi;
+import { SOURCE_TAG as TAG, normalizeTags } from './tags.js';
 const BULLET = /^\s*(?:[-*•]|\d+[.)])\s+/;
 
 /* "Name of the strategy: description" -> a short label for a reference button */
@@ -60,7 +59,7 @@ export function finalizeAnswer({ raw, context, question, keywordText = '', docs,
 
   // 1. clean the text: literal \n, leaked document ids
   const idAlt = docIds.map((d) => String(d).replace(/[^a-zA-Z0-9_-]/g, '')).filter(Boolean).join('|');
-  let text = String(raw.answer).replace(/\\r\\n|\\n/g, '\n');
+  let text = normalizeTags(String(raw.answer).replace(/\\r\\n|\\n/g, '\n')); // 【C2】 and [C2, R3] become [C2] [R3]
   if (idAlt) text = text.replace(new RegExp(`\\s*[\\[(](?:doc_id\\s*[=:]\\s*)?(?:${idAlt})[\\])]`, 'g'), '');
 
   // 2. read the tags line by line; link untagged bullets to a record by wording

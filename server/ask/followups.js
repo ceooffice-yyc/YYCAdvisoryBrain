@@ -1,5 +1,6 @@
 // The "Ask next" buttons under an answer. The AI suggests them in the same call as the answer; they are checked here. When it suggests
 // nothing usable, plain ones are built from what the search found, at no extra cost. PURE JavaScript (server and browser).
+import { normalizeTags } from './tags.js';
 
 const MAX = 3;
 const norm = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -9,7 +10,7 @@ export function cleanFollowups(raw, question) {
   const out = [];
   for (const item of Array.isArray(raw) ? raw : []) {
     if (typeof item !== 'string') continue;
-    const text = item.replace(/\s*\[[CR]\d{1,2}\]/gi, '').replace(/\s+/g, ' ').trim();
+    const text = normalizeTags(item).replace(/\s*\[[CR]\d{1,2}\]/gi, '').replace(/\s+/g, ' ').trim();
     // too short or long to be a question, or carrying a figure nobody has checked
     if (text.length < 6 || text.length > 100 || /\d/.test(text) || seen.has(norm(text))) continue;
     seen.add(norm(text));
