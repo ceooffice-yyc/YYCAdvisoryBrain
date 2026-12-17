@@ -404,3 +404,71 @@ test('PEO-17 375px: the headings are hidden and a Sort drop-down does the same j
   expect((await order())[0]).toBe('a.long.email.address');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+// After a change the row must show it at once. The reads that follow (people, activity) happen in the background, and the requests list is not read at all.
+async function holdReads(page) {
+  const seen = [];
+  const gate = { open: () => {} };
+  const closed = new Promise((resolve) => { gate.open = resolve; });
+  let watching = false;
+  await page.route('**/api/db', async (route) => {
+    if (route.request().method() !== 'POST' || !watching) return route.fallback();
+    const op = (route.request().postDataJSON() || {}).op;
+    seen.push(op);
+    if (op === 'users_list' || op === 'account_events') await closed; // the background read is still on its way
+    return route.fallback();
+  });
+  return { seen, start: () => { watching = true; }, release: gate.open };
+}
+
+test('PEO-18 a role change shows on the row and unlocks the dropdown without waiting for the lists to be read again', async ({ page }) => {
+  const sent = await open(page, { width: 1280, height: 800 });
+  const reads = await holdReads(page);
+  reads.start();
+  const pick = row(page, 'sarah.tan').getByLabel('Role for sarah.tan@yyc-example.test');
+  await pick.selectOption('viewer');
+  await page.getByRole('button', { name: 'Make viewer' }).click();
+  await expect(page.getByText('Role changed')).toBeVisible({ timeout: 4000 });
+  await expect(pick).toBeEnabled();
+  await expect(pick).toHaveValue('viewer');
+  expect(sent.filter((b) => b.op === 'user_set_role')).toHaveLength(1);
+  await expect.poll(() => reads.seen.includes('users_list')).toBe(true); // it does read the people again, but in the background
+  expect(reads.seen).not.toContain('requests_list'); // nothing about requests changed
+  reads.release();
+});
+
+test('PEO-19 disabling and enabling show on the row at once, and the tiles follow', async ({ page }) => {
+  await open(page, { width: 1280, height: 800 });
+  const reads = await holdReads(page);
+  reads.start();
+  await more(page, 'sarah.tan@yyc-example.test').click();
+  await page.getByRole('menuitem', { name: /Disable account/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Disable', exact: true }).click();
+  await expect(page.getByText('Account disabled')).toBeVisible({ timeout: 4000 });
+  await expect(row(page, 'sarah.tan').getByText('Disabled', { exact: true })).toBeVisible();
+  await more(page, 'kevin.wong@yyc-example.test').click();
+  await page.getByRole('menuitem', { name: /Enable account/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Enable', exact: true }).click();
+  await expect(page.getByText('Account enabled')).toBeVisible({ timeout: 4000 });
+  await expect(row(page, 'kevin.wong').getByText('Active', { exact: true })).toBeVisible();
+  expect(reads.seen).not.toContain('requests_list');
+  reads.release();
+});
+
+test('PEO-20 if a role change fails, the lists are read in full again and the row goes back', async ({ page }) => {
+  await open(page, { width: 1280, height: 800 });
+  await page.route('**/api/db', async (route) => {
+    if (route.request().method() === 'POST' && (route.request().postDataJSON() || {}).op === 'user_set_role') return route.fulfill({ status: 500, json: { error: 'The database is busy.' } });
+    return route.fallback();
+  });
+  const reads = await holdReads(page);
+  reads.start();
+  reads.release();
+  const pick = row(page, 'sarah.tan').getByLabel('Role for sarah.tan@yyc-example.test');
+  await pick.selectOption('viewer');
+  await page.getByRole('button', { name: 'Make viewer' }).click();
+  await expect(page.getByText('The database is busy.')).toBeVisible();
+  await expect(pick).toHaveValue('editor');
+  await expect(pick).toBeEnabled();
+  await expect.poll(() => reads.seen.includes('requests_list')).toBe(true); // a failure re-reads everything, so the screen is certain to be right
+});

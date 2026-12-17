@@ -94,6 +94,14 @@ export function UsersPanel({ flash, setConfirm }) {
       window.dispatchEvent(new Event("yyc-requests-changed")); // the badge on the Users tab follows
     } catch (e) { setErr(String((e && e.message) || "Could not load the users.")); setUsers((x) => x || []); }
   }, []);
+  /* After a role or enable/disable change: only the people and the Activity entries changed, so only those two are read again (not the requests list, whose
+     read also tidies the table). Runs in the background: the screen has already been updated, and this only brings in anything someone else changed meanwhile. */
+  const refreshPeople = useCallback(async () => {
+    try {
+      const [u, ev] = await Promise.all([window.db.usersList(), window.db.accountEvents()]);
+      setUsers(u.users); setEmailInvites(u.emailInvites); setTrail(ev);
+    } catch { /* the screen already shows the change; the next full load corrects anything missed */ }
+  }, []);
   useEffect(() => { // first load; the answer is dropped if the tab was closed meanwhile
     let on = true;
     (async () => {
@@ -106,14 +114,16 @@ export function UsersPanel({ flash, setConfirm }) {
   }, []);
 
   // every action asks first, then reports what happened; a failure shows its reason on the page; a temporary password is shown once
-  const ask = (title, message, confirmLabel, run, okText, danger = false, busy = null) => setConfirm({
+  const ask = (title, message, confirmLabel, run, okText, danger = false, busy = null, after = null) => setConfirm({
     title, message, confirmLabel, tone: danger ? "danger" : "primary",
     onConfirm: async () => {
       if (busy) setSaving((x) => ({ ...x, [busy.id]: busy.value }));
       try {
-        try { const out = await run(); if (out && out.password) setShown({ email: out.email, password: out.password }); flash(out && out.existing ? "That person already had an account, so the request is closed. The password they chose was not used." : okText); setErr(""); }
+        let patched = false;
+        try { const out = await run(); if (after) { setUsers((list) => (list ? after(list, out) : list)); patched = true; } if (out && out.password) setShown({ email: out.email, password: out.password }); flash(out && out.existing ? "That person already had an account, so the request is closed. The password they chose was not used." : okText); setErr(""); }
         catch (e) { setErr(String((e && e.message) || "That did not work.")); }
-        await load();
+        if (patched) refreshPeople(); // not awaited: the row already shows the change, and the dropdown unlocks now
+        else await load();
       } finally {
         if (busy) setSaving((x) => Object.fromEntries(Object.entries(x).filter(([id]) => id !== String(busy.id))));
       }
@@ -147,11 +157,11 @@ export function UsersPanel({ flash, setConfirm }) {
   };
   const changeRole = (u, next) => {
     if (!next || next === u.role || saving[u.id]) return;
-    ask(`Make ${u.email} ${roleWord(next)}?`, ROLE_NOTE[next], `Make ${next}`, () => window.db.userSetRole(u.id, next), "Role changed", next !== "admin" && u.role === "admin", { id: u.id, value: next });
+    ask(`Make ${u.email} ${roleWord(next)}?`, ROLE_NOTE[next], `Make ${next}`, () => window.db.userSetRole(u.id, next), "Role changed", next !== "admin" && u.role === "admin", { id: u.id, value: next }, (list) => list.map((x) => (x.id === u.id ? { ...x, role: next } : x)));
   };
   const toggleDisabled = (u) => {
-    if (u.disabled) ask(`Enable ${u.email}?`, "They can sign in again.", "Enable", () => window.db.userSetDisabled(u.id, false), "Account enabled");
-    else ask(`Disable ${u.email}?`, "They can no longer use the library, starting now. Nothing they wrote is deleted, and you can enable the account again at any time.", "Disable", () => window.db.userSetDisabled(u.id, true), "Account disabled", true);
+    if (u.disabled) ask(`Enable ${u.email}?`, "They can sign in again.", "Enable", () => window.db.userSetDisabled(u.id, false), "Account enabled", false, null, (list) => list.map((x) => (x.id === u.id ? { ...x, disabled: false } : x)));
+    else ask(`Disable ${u.email}?`, "They can no longer use the library, starting now. Nothing they wrote is deleted, and you can enable the account again at any time.", "Disable", () => window.db.userSetDisabled(u.id, true), "Account disabled", true, null, (list) => list.map((x) => (x.id === u.id ? { ...x, disabled: true } : x)));
   };
   const resetByEmail = (u) => ask(`Send a password reset to ${u.email}?`, "They get an email with a one-time link to choose a new password.", "Send reset email", () => window.db.userSendReset(u.id), "Reset email sent");
   const tempPassword = (u) => ask(`Set a temporary password for ${u.email}?`, "Their current password stops working. You are shown a one-time temporary password to give them, and they must choose their own at next sign-in.", "Set temporary password", () => window.db.userTempPassword(u.id), "Temporary password set", true);
