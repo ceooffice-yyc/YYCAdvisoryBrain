@@ -532,7 +532,7 @@ test('UI-01 the page declares its own icon files, and every one of them is serve
 
 test('UI-01 the web app manifest is valid and its icons exist', async ({ request }) => {
   const m = await (await request.get('/site.webmanifest')).json();
-  expect(m.name).toBeTruthy(); expect(m.start_url).toBe('/'); expect(m.theme_color).toBe('#C00000');
+  expect(m.name).toBeTruthy(); expect(m.start_url).toBe('/'); expect(m.theme_color).toBe('#26ABE2');
   expect(m.icons.length).toBeGreaterThanOrEqual(3);
   for (const i of m.icons) { const r = await request.get(i.src); expect(r.status(), i.src).toBe(200); expect(r.headers()['content-type'], i.src).toContain('image/png'); }
   expect(m.icons.some((i) => i.purpose === 'maskable')).toBe(true);

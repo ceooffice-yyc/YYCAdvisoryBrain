@@ -95,7 +95,7 @@
     --s3: 0 6px 16px rgba(0, 0, 0, 0.45), 0 18px 44px rgba(0, 0, 0, 0.4);
     --focus: 0 0 0 3px rgba(124, 205, 243, 0.32);
     --ring: #E8F0F6;
-    --select-bg: #1F5F86; --select-ink: #FFFFFF; /* about 9:1 */
+    --select-bg: #1A5578; --select-ink: #FFFFFF; /* about 8:1 */
   }
 }
 
