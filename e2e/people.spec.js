@@ -31,6 +31,13 @@ async function open(page, size, { emailInvites = false, requests = [], extra = [
     if (body.op === 'users_list') return route.fulfill({ json: { users: people, emailInvites } });
     if (body.op === 'requests_list') return route.fulfill({ json: { requests, schemaMissing: false } });
     if (body.op === 'account_events') return route.fulfill({ json: { events: [], retentionDays: 365 } });
+    if (body.op === 'user_set_name') {
+      sent.push(body);
+      if (sent.nameFail) return route.fulfill({ status: 400, json: { error: 'That account was not found.' } });
+      const p = people.find((x) => x.id === body.id);
+      p.name = String(body.name).trim().replace(/\s+/g, ' ');
+      return route.fulfill({ json: { email: p.email, name: p.name } });
+    }
     if (body.op === 'user_set_role') {
       sent.push(body);
       if (sent.hold) await new Promise((resolve) => { sent.release = resolve; });
@@ -90,7 +97,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 667 }]) 
     const btn = more(page, 'daniel.lim@yyc-example.test');
     await btn.click();
     const menu = page.getByRole('menu', { name: 'Actions for daniel.lim@yyc-example.test' });
-    await expect(menu.getByRole('menuitem')).toHaveText([/Set temporary password/, /Disable account/]); // no email invites: no reset item
+    await expect(menu.getByRole('menuitem')).toHaveText([/Add name/, /Set temporary password/, /Disable account/]); // no email invites: no reset item
     await expect(menu.getByRole('menuitem').first()).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(menu.getByRole('menuitem').nth(1)).toBeFocused();
@@ -150,7 +157,7 @@ test('PEO-03 disabling and enabling ask first and send the right change; a role 
 test('PEO-04 with email invites on, the menu also offers a reset email', async ({ page }) => {
   await open(page, { width: 1280, height: 800 }, { emailInvites: true });
   await more(page, 'daniel.lim@yyc-example.test').click();
-  await expect(page.getByRole('menuitem')).toHaveText([/Send reset email/, /Set temporary password/, /Disable account/]);
+  await expect(page.getByRole('menuitem')).toHaveText([/Add name/, /Send reset email/, /Set temporary password/, /Disable account/]);
 });
 
 for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 667 }]) {
@@ -471,4 +478,50 @@ test('PEO-20 if a role change fails, the lists are read in full again and the ro
   await expect(pick).toHaveValue('editor');
   await expect(pick).toBeEnabled();
   await expect.poll(() => reads.seen.includes('requests_list')).toBe(true); // a failure re-reads everything, so the screen is certain to be right
+});
+
+// An admin gives or changes a person's full name: it shows on the row (with the email under it), is found by search, and the menu then says "Edit name".
+test('PEO-21 an admin can add a name for someone: the row shows it, the email stays under it, and search finds it', async ({ page }) => {
+  const sent = await open(page, { width: 1280, height: 800 });
+  const email = 'sarah.tan@yyc-example.test';
+  await expect(row(page, 'sarah.tan').locator('.yyc-ppl-email')).toHaveCount(0); // no name yet: the email is the label
+  await more(page, email).click();
+  await page.getByRole('menuitem', { name: 'Add name' }).click();
+  const dlg = page.getByRole('dialog', { name: `Name for ${email}` });
+  await expect(dlg).toBeVisible();
+  await dlg.getByLabel('Full name').fill('  Sarah   Tan Wei Ling ');
+  await dlg.getByRole('button', { name: 'Save name' }).click();
+  await expect(page.getByText('Name saved')).toBeVisible();
+  await expect(dlg).toHaveCount(0);
+  expect(sent.filter((b) => b.op === 'user_set_name')).toHaveLength(1);
+  expect(sent.find((b) => b.op === 'user_set_name').id).toBe('u3');
+  const r = row(page, 'sarah.tan');
+  await expect(r.getByText('Sarah Tan Wei Ling', { exact: true })).toBeVisible();
+  await expect(r.locator('.yyc-ppl-email')).toHaveText(email);
+  await expect(r.getByLabel(`Role for ${email}`)).toHaveValue('editor'); // nothing else changed
+  await page.getByRole('searchbox', { name: 'Search people' }).fill('wei ling');
+  await expect(page.locator('.yyc-ppl-row:not(.yyc-ppl-head)')).toHaveCount(1);
+  await expect(row(page, 'sarah.tan')).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search people' }).fill('');
+  await more(page, email).click();
+  await expect(page.getByRole('menuitem', { name: 'Edit name' })).toBeVisible(); // it has a name now
+});
+
+test('PEO-22 an empty name is refused before anything is sent, and a server refusal keeps the dialog open', async ({ page }) => {
+  const sent = await open(page, { width: 1280, height: 800 });
+  const email = 'daniel.lim@yyc-example.test';
+  await more(page, email).click();
+  await page.getByRole('menuitem', { name: 'Add name' }).click();
+  const dlg = page.getByRole('dialog', { name: `Name for ${email}` });
+  await dlg.getByRole('button', { name: 'Save name' }).click();
+  await expect(dlg.getByRole('alert')).toHaveText('Enter a name.');
+  expect(sent.filter((b) => b.op === 'user_set_name')).toHaveLength(0);
+  sent.nameFail = true;
+  await dlg.getByLabel('Full name').fill('Daniel Lim');
+  await dlg.getByRole('button', { name: 'Save name' }).click();
+  await expect(dlg.getByRole('alert')).toHaveText('That account was not found.');
+  await expect(dlg).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dlg).toHaveCount(0);
+  await expect(row(page, 'daniel.lim').locator('.yyc-ppl-email')).toHaveCount(0); // nothing was applied
 });

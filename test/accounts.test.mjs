@@ -48,6 +48,7 @@ function fakeSb({ users = [], requests = [], noHashColumn = false, insertError =
           const u = users.find((x) => x.id === id);
           if (attrs.password) u._pw = attrs.password;
           if (attrs.app_metadata) u.app_metadata = { ...u.app_metadata, ...attrs.app_metadata };
+          if (attrs.user_metadata) u.user_metadata = { ...u.user_metadata, ...attrs.user_metadata };
           if ('ban_duration' in attrs) u.banned_until = attrs.ban_duration === 'none' ? null : new Date(Date.now() + 1e9).toISOString();
           return { data: { user: u }, error: null };
         },
@@ -174,7 +175,7 @@ test('database API: admin-only operations refuse no sign-in (401) and viewers (4
   authTest.cache.set('viewer', { at: T, user: viewerUser });
   authTest.setClient({ auth: { getUser: async (tok) => (tok === 'viewer' ? { data: { user: viewerUser } } : { data: { user: null }, error: { message: 'bad token' } }) } }); // stands in for Supabase
   const adminOps = ['doc_save', 'doc_update', 'doc_delete', 'record_save', 'record_delete', 'config_save', 'import_docs', 'ask_log_list', 'gap_list', 'gap_clear',
-    'trash_list', 'doc_restore', 'record_restore', 'users_list', 'user_invite', 'user_create', 'user_temp_password', 'user_set_role', 'user_set_disabled', 'user_send_reset', 'requests_list', 'request_decide', 'account_events'];
+    'trash_list', 'doc_restore', 'record_restore', 'users_list', 'user_invite', 'user_create', 'user_temp_password', 'user_set_name', 'user_set_role', 'user_set_disabled', 'user_send_reset', 'requests_list', 'request_decide', 'account_events'];
   for (const op of adminOps) {
     const none = await handleDb({ method: 'POST', headers: {}, body: { op } }, { env, now: () => T });
     assert.equal(none.status, 401, `${op} with no sign-in`);
@@ -627,4 +628,57 @@ test('"who am I" always reads the role again (a refresh or a check sees a role c
     const again = await handleDb({ method: 'GET', query: { action: 'me' }, headers: { authorization: 'Bearer tok2' } }, { env, now: () => T + 2000 });
     assert.equal(again.body.isAdmin, false, 'and stays correct for the next request');
   } finally { authTest.setClient(null); authTest.cache.clear(); }
+});
+
+test('NAME-01 an admin can give or change anyone\'s full name, it shows in the list and is logged', async () => {
+  const sb = fakeSb({ users: [boss, second, person('u-v', 'v@yycadvisors.com'), person('u-old', 'old@yycadvisors.com', { user_metadata: { name: 'Old Key' } })] });
+  assert.equal((await acct.listUsers(sb, ENV)).find((u) => u.id === 'u-v').name, '', 'no name yet');
+  assert.equal((await acct.listUsers(sb, ENV)).find((u) => u.id === 'u-old').name, 'Old Key', 'an older "name" key is still read');
+  const out = await acct.setName(sb, ENV, actor, { id: 'u-v', name: '  Tan   Mei Ling ' });
+  assert.deepEqual(out, { email: 'v@yycadvisors.com', name: 'Tan Mei Ling' }, 'extra spaces removed');
+  assert.equal((await acct.listUsers(sb, ENV)).find((u) => u.id === 'u-v').name, 'Tan Mei Ling');
+  const logged = sb.tables.account_events.at(-1);
+  assert.deepEqual([logged.actor, logged.action, logged.target, logged.detail], ['two@yycadvisors.com', 'name', 'v@yycadvisors.com', { name: 'Tan Mei Ling' }]);
+  await acct.setName(sb, ENV, actor, { id: 'u-old', name: 'New Name' });
+  const old = sb.users.find((u) => u.id === 'u-old').user_metadata;
+  assert.deepEqual([old.full_name, old.name], ['New Name', 'New Name'], 'the two keys cannot disagree');
+  // a server-settings admin\'s name is only a label, so any admin may set it
+  assert.equal((await acct.setName(sb, ENV, actor, { id: 'u-boss', name: 'The Boss' })).name, 'The Boss');
+});
+
+test('NAME-02 a name must be there and be short enough; an unknown account is not found', async () => {
+  const sb = fakeSb({ users: [boss, second, person('u-v', 'v@yycadvisors.com')] });
+  for (const bad of ['', '   ', null, undefined]) assert.equal(await code(acct.setName(sb, ENV, actor, { id: 'u-v', name: bad })), 400, JSON.stringify(bad));
+  assert.equal(await code(acct.setName(sb, ENV, actor, { id: 'u-v', name: 'x'.repeat(121) })), 400, 'too long');
+  assert.equal(await code(acct.setName(sb, ENV, actor, { id: 'u-v', name: 'x'.repeat(120) })), 200, 'exactly the limit');
+  assert.equal(await code(acct.setName(sb, ENV, actor, { id: 'nobody', name: 'Someone' })), 404);
+  assert.equal(sb.tables.account_events.filter((e) => e.action === 'name').length, 1, 'only the one that worked was logged');
+});
+
+test('NAME-03 a person changes only their OWN name: the account is the one in the session', async () => {
+  const sb = fakeSb({ users: [boss, second, person('u-v', 'v@yycadvisors.com')] });
+  const me = { id: 'u-v', email: 'v@yycadvisors.com' };
+  const out = await acct.setOwnName(sb, me, { name: 'Vee Viewer', id: 'u-two', email: 'two@yycadvisors.com' }); // the request tries to name someone else
+  assert.deepEqual(out, { email: 'v@yycadvisors.com', name: 'Vee Viewer' });
+  const list = await acct.listUsers(sb, ENV);
+  assert.equal(list.find((u) => u.id === 'u-v').name, 'Vee Viewer');
+  assert.equal(list.find((u) => u.id === 'u-two').name, '', 'nobody else was touched');
+  assert.equal(await code(acct.setOwnName(sb, me, { name: '' })), 400);
+});
+
+test('NAME-04 changing your own name needs a sign-in, and the signed-in user carries the full name', async () => {
+  const T = 1_700_000_000_000;
+  const env = { SUPABASE_URL: 'http://127.0.0.1:9', SUPABASE_SERVICE_ROLE_KEY: 'x', SUPABASE_ANON_KEY: 'y', ALLOWED_EMAIL_DOMAINS: 'yycadvisors.com', ALLOW_GUEST: 'false' };
+  authTest.cache.clear();
+  const named = { id: 'n', email: 'named@yycadvisors.com', email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: {}, user_metadata: { full_name: '  Tan   Mei Ling ' } };
+  const legacy = { id: 'l', email: 'legacy@yycadvisors.com', email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: {}, user_metadata: { name: 'Old Key' } };
+  const bare = { id: 'b', email: 'bare@yycadvisors.com', email_confirmed_at: '2026-01-01T00:00:00Z', app_metadata: {} };
+  authTest.cache.set('named', { at: T, user: named }); authTest.cache.set('legacy', { at: T, user: legacy }); authTest.cache.set('bare', { at: T, user: bare });
+  try {
+    assert.equal((await authenticate({ authorization: 'Bearer named' }, env, T)).user.name, 'Tan Mei Ling', 'spaces tidied');
+    assert.equal((await authenticate({ authorization: 'Bearer legacy' }, env, T)).user.name, 'Old Key', 'an older "name" key is read too');
+    assert.equal((await authenticate({ authorization: 'Bearer bare' }, env, T)).user.name, '', 'no name yet');
+    const guest = await handleDb({ method: 'POST', headers: {}, body: { op: 'profile_set_name', name: 'Nobody' } }, { env, now: () => T });
+    assert.equal(guest.status, 401, 'a guest cannot name themselves');
+  } finally { authTest.cache.clear(); }
 });

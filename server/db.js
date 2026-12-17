@@ -435,6 +435,8 @@ const OPS = {
   user_temp_password: { level: 'admin', run: async ({ sb, env, user }, a) => { const out = await acct.tempPassword(sb, env, user, a); clearAuthCache(); return out; } },
   set_password: { level: 'user', run: async ({ sb, user, env }, a) => { await acct.setOwnPassword(sb, user, a, env); clearAuthCache(); return {}; } },
   user_invite: { level: 'admin', run: async ({ sb, env, user, headers }, a) => acct.inviteUser(sb, env, user, a, headers) },
+  user_set_name: { level: 'admin', run: async ({ sb, env, user }, a) => { const out = await acct.setName(sb, env, user, a); clearAuthCache(); return out; } },
+  profile_set_name: { level: 'user', run: async ({ sb, user }, a) => { const out = await acct.setOwnName(sb, user, a); clearAuthCache(); return out; } },
   user_set_role: { level: 'admin', run: async ({ sb, env, user }, a) => { const out = await acct.setRole(sb, env, user, a); clearAuthCache(); return out; } },
   user_set_disabled: { level: 'admin', run: async ({ sb, env, user }, a) => { const out = await acct.setDisabled(sb, env, user, a); clearAuthCache(); return out; } },
   user_send_reset: { level: 'admin', run: async ({ sb, env, user, headers }, a) => acct.sendReset(sb, env, user, a, headers) },

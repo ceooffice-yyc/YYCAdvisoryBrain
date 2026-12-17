@@ -82,6 +82,7 @@ export async function listUsers(sb, env = process.env, now = Date.now()) {
       accepted: !!(u.email_confirmed_at || u.confirmed_at), // false = invited, link not opened yet
       mustChange: !!(u.app_metadata && u.app_metadata.must_change_password), // has a temporary password and has not chosen their own yet
       pending: !!(u.app_metadata && u.app_metadata.pending), // asked for access with their own password; switched off until an admin approves
+      name: metaName(u), // the full name kept on the account (empty = none set yet)
       invitedAt: u.invited_at || null, lastSignInAt: u.last_sign_in_at || null, createdAt: u.created_at || null,
     };
   }).sort((a, b) => a.email.localeCompare(b.email));
@@ -94,6 +95,36 @@ async function findUser(sb, id) {
 }
 
 const cleanName = (n) => String(n == null ? '' : n).trim().replace(/\s+/g, ' ').slice(0, 120);
+const NAME_MAX = 120;
+const metaName = (u) => cleanName(u && u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name));
+/* A name someone typed, ready to save: one line, extra spaces removed. A message when it is empty or too long. */
+function checkedName(raw) {
+  const nm = cleanName(raw);
+  if (!nm) throw fail(400, 'Enter a name.');
+  if (String(raw).trim().replace(/\s+/g, ' ').length > NAME_MAX) throw fail(400, `Use ${NAME_MAX} characters or fewer for the name.`);
+  return nm;
+}
+async function saveName(sb, target, nm) {
+  const meta = target.user_metadata || {};
+  must(await sb.auth.admin.updateUserById(target.id, { user_metadata: { ...meta, full_name: nm, ...(meta.name !== undefined ? { name: nm } : {}) } }), 'Saving the name'); // an older "name" key is kept in step, so the two cannot disagree
+}
+/* An admin gives (or changes) the full name of any account. */
+export async function setName(sb, env, actor, { id, name }) {
+  const nm = checkedName(name);
+  const target = await findUser(sb, id);
+  const email = normEmail(target.email);
+  await saveName(sb, target, nm);
+  await logEvent(sb, actor.email, 'name', email, { name: nm });
+  return { email, name: nm };
+}
+/* Anyone signed in changes their OWN name. The account is the one in the session, never one named in the request. */
+export async function setOwnName(sb, user, { name }) {
+  const nm = checkedName(name);
+  const target = await findUser(sb, user.id);
+  await saveName(sb, target, nm);
+  await logEvent(sb, user.email, 'name', normEmail(target.email), { name: nm });
+  return { email: normEmail(target.email), name: nm };
+}
 
 /* Sends an invite email. role: 'viewer' | 'editor' | 'admin'. name: optional, kept on the account. */
 export async function inviteUser(sb, env, actor, { email, role = 'viewer', name = '' }, headers = {}) {

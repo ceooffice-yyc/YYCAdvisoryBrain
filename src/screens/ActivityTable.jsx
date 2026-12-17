@@ -8,7 +8,7 @@ import { timeAgo } from "../timeAgo.js";
 
 const ACTION_LABEL = {
   request: "Asked for access", invite: "Invited a person", create: "Created an account", approve: "Approved a request", reject: "Rejected a request", reject_all: "Rejected all requests",
-  role: "Changed a role", disable: "Disabled an account", enable: "Enabled an account", reset: "Sent a password reset", temp_password: "Set a temporary password", password_changed: "Chose a new password",
+  role: "Changed a role", name: "Changed a name", disable: "Disabled an account", enable: "Enabled an account", reset: "Sent a password reset", temp_password: "Set a temporary password", password_changed: "Chose a new password",
   doc_create: "Added a material", doc_edit: "Edited a material", doc_import: "Imported materials", doc_delete: "Deleted a material", doc_restore: "Restored a material",
   record_edit: "Edited a strategy", record_delete: "Deleted a strategy", record_restore: "Restored a strategy",
   web_search: "Searched online", levers_change: "Changed lever settings", levers_merge: "Merged lever settings", recategorize: "Moved strategies to another category", gap_clear: "Cleared the gap log", index_repair: "Repaired the search index",
@@ -18,7 +18,7 @@ const DANGER = new Set(["doc_delete", "record_delete", "disable", "reject", "rej
 const GOOD = new Set(["doc_create", "doc_import", "doc_restore", "record_restore", "enable", "approve", "create", "invite"]);
 const toneOf = (a) => (DANGER.has(a) ? "danger" : GOOD.has(a) ? "good" : "plain");
 const ACTION_ICON = {
-  request: "mail", invite: "mail", create: "plus", approve: "checkCircle", reject: "ban", reject_all: "ban", role: "user", disable: "ban", enable: "checkCircle", reset: "mail", temp_password: "key", password_changed: "key",
+  request: "mail", invite: "mail", create: "plus", approve: "checkCircle", reject: "ban", reject_all: "ban", role: "user", name: "pencil", disable: "ban", enable: "checkCircle", reset: "mail", temp_password: "key", password_changed: "key",
   doc_create: "plus", doc_edit: "pencil", doc_import: "upload", doc_delete: "trash", doc_restore: "undo", record_edit: "pencil", record_delete: "trash", record_restore: "undo",
   web_search: "globe", levers_change: "sliders", levers_merge: "sliders", recategorize: "tag", gap_clear: "trash", index_repair: "spark",
 };
@@ -28,6 +28,7 @@ function trailDetail(e) {
   const d = e.detail || {};
   const t = e.target || "";
   switch (e.action) {
+    case "name": return d.name ? `${t}: ${d.name}` : t;
     case "reject_all": return plural(d.count || 0, "waiting request", "waiting requests");
     case "doc_restore": return d.records ? `${t} (with ${plural(d.records, "strategy", "strategies")})` : t;
     case "doc_create": return d.records ? `${t} (${plural(d.records, "strategy", "strategies")})` : t;

@@ -51,7 +51,9 @@ export async function authenticate(headers = {}, env = process.env, now = Date.n
   const since = Number(user.app_metadata && user.app_metadata.must_change_since) || 0;
   if (mustChange && since && tokenIssuedAt(token) < since) return { ok: false, status: 401, error: 'Your session has ended. Please sign in again.' }; // signed in with a temporary password: only "choose a new password" is allowed until then
   if (mustChange && !opts.allowMustChange) return { ok: false, status: 403, error: 'Please choose a new password first.', code: 'must_change_password' };
-  return { ok: true, user: { id: user.id, email, role, isAdmin: !!isAdmin, isEditor: role !== 'viewer', mustChangePassword: mustChange } };
+  const meta = user.user_metadata || {};
+  const name = String(meta.full_name || meta.name || '').trim().replace(/\s+/g, ' ').slice(0, 120); // shown in the profile and the sidebar; nothing here depends on it
+  return { ok: true, user: { id: user.id, email, name, role, isAdmin: !!isAdmin, isEditor: role !== 'viewer', mustChangePassword: mustChange } };
 }
 
 /* When the session token was issued, in ms (the token was already verified by Supabase; an unreadable one counts as very old). */

@@ -347,6 +347,8 @@ export function makeRemoteDb(storage) {
     async userTempPassword(id) { return call("user_temp_password", { id }); },
     async userInvite(email, role, name) { return call("user_invite", { email, role, name }); },
     async userSetRole(id, role) { return call("user_set_role", { id, role }); },
+    async userSetName(id, name) { return call("user_set_name", { id, name }); }, // an admin names someone
+    async profileSetName(name) { return call("profile_set_name", { name }); }, // anyone changes their own name
     async userSetDisabled(id, disabled) { return call("user_set_disabled", { id, disabled }); },
     async userSendReset(id) { return call("user_send_reset", { id }); },
     async requestsList() { const out = await call("requests_list"); return { requests: out.requests || [], schemaMissing: !!out.schemaMissing }; },

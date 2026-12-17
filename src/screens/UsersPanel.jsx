@@ -6,6 +6,7 @@ import { SkeletonPage } from "../ui/Skeleton.jsx";
 import { Icon } from "../ui/Icon.jsx";
 import { ActivityTable } from "./ActivityTable.jsx";
 import { CreateAccountModal } from "./CreateAccountModal.jsx";
+import { NameModal } from "../ui/NameForm.jsx";
 import { timeAgo } from "../timeAgo.js";
 
 /* Admin: who can use the library. Nobody registers on their own: people ask for access, an admin approves, and the account is created either
@@ -81,6 +82,7 @@ export function UsersPanel({ flash, setConfirm }) {
   const [tab, setTab] = useState("people"); // people | requests | activity
   const [reqRole, setReqRole] = useState({}); // request id -> the role chosen when approving
   const [shown, setShown] = useState(null); // { email, password }: a temporary password to hand over
+  const [naming, setNaming] = useState(null); // the person whose name is being edited
   const [q, setQ] = useState(""); // People: the search box
   const [sortBy, setSortBy] = useState(""); // People: "" (the order the server sends) or "<column>:<asc|desc>"
   const [roleFilter, setRoleFilter] = useState("all"); // People: all | admin | editor | viewer | attn (needs attention)
@@ -182,7 +184,7 @@ export function UsersPanel({ flash, setConfirm }) {
   const counts = { admin: people.filter((u) => roleOf(u) === "admin").length, editor: people.filter((u) => roleOf(u) === "editor").length, viewer: people.filter((u) => roleOf(u) === "viewer").length, attn: people.filter(attention).length };
   const needle = q.trim().toLowerCase();
   const RANK = { viewer: 0, editor: 1, admin: 2 };
-  const sortVal = { e: (u) => String(u.email || "").toLowerCase(), role: (u) => RANK[roleOf(u)], st: (u) => (u.disabled ? 2 : u.mustChange ? 0 : !u.accepted ? 1 : 3), h: (u) => (u.lastSignInAt ? -Date.parse(u.lastSignInAt) : Infinity) }; // needs attention first; most recent first; "never" counts as the oldest
+  const sortVal = { e: (u) => String(u.name || u.email || "").toLowerCase(), role: (u) => RANK[roleOf(u)], st: (u) => (u.disabled ? 2 : u.mustChange ? 0 : !u.accepted ? 1 : 3), h: (u) => (u.lastSignInAt ? -Date.parse(u.lastSignInAt) : Infinity) }; // needs attention first; most recent first; "never" counts as the oldest
   const toggleSort = (col) => { const [c, d] = sortBy.split(":"); setSortBy(c === col ? `${col}:${d === "asc" ? "desc" : "asc"}` : `${col}:${col === "role" ? "desc" : "asc"}`); };
   const sortHead = (col, label) => { // plain buttons (a div row cannot carry aria-sort): the name says which way it is sorted
     const [c, d] = sortBy.split(":");
@@ -193,7 +195,7 @@ export function UsersPanel({ flash, setConfirm }) {
       </button>
     );
   };
-  const shownPeople = people.filter((u) => (roleFilter === "all" || (roleFilter === "attn" ? attention(u) : roleOf(u) === roleFilter)) && (!needle || String(u.email || "").toLowerCase().includes(needle)));
+  const shownPeople = people.filter((u) => (roleFilter === "all" || (roleFilter === "attn" ? attention(u) : roleOf(u) === roleFilter)) && (!needle || `${u.name || ""} ${u.email || ""}`.toLowerCase().includes(needle)));
   if (sortBy) { const [c, d] = sortBy.split(":"); const sg = d === "asc" ? 1 : -1; shownPeople.sort((a, b) => { const x = sortVal[c](a), y = sortVal[c](b); return (x < y ? -1 : x > y ? 1 : 0) * sg || sortVal.e(a).localeCompare(sortVal.e(b)); }); }
   /* The role: a dropdown for someone else, a plain label for yourself or for an admin set in the server settings. It is also the only place the role is shown. */
   const roleControl = (u) => {
@@ -216,6 +218,7 @@ export function UsersPanel({ flash, setConfirm }) {
   );
   /* what is behind a person's "⋯" menu */
   const personActions = (u) => [
+    { icon: "pencil", text: u.name ? "Edit name" : "Add name", run: () => setNaming(u) },
     ...(emailInvites ? [{ icon: "mail", text: "Send reset email", run: () => resetByEmail(u) }] : []),
     { icon: "key", text: "Set temporary password", run: () => tempPassword(u) },
     "-",
@@ -237,6 +240,8 @@ export function UsersPanel({ flash, setConfirm }) {
   return (
     <div className="yyc-fab-space">
       {shown && <TempPasswordModal info={shown} onClose={() => setShown(null)} />}
+      {naming && <NameModal email={naming.email} value={naming.name || ""} onClose={() => setNaming(null)}
+        onSave={async (nm) => { const out = await window.db.userSetName(naming.id, nm); setUsers((list) => (list ? list.map((x) => (x.id === naming.id ? { ...x, name: out.name } : x)) : list)); flash("Name saved"); refreshPeople(); }} />}
       {creating && <CreateAccountModal emailInvites={emailInvites} onSubmit={createPerson} onClose={() => setCreating(false)} />}
       <div className="yyc-section-head">
         <div>
@@ -300,7 +305,7 @@ export function UsersPanel({ flash, setConfirm }) {
             <div className="yyc-ppl-toolbar" role="search">
               <label className="yyc-ppl-search">
                 <Icon name="search" size={16} />
-                <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by email" aria-label="Search people" />
+                <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or email" aria-label="Search people" />
               </label>
               <span className="yyc-pillsel is-sort">
                 <select aria-label="Sort" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
@@ -321,8 +326,8 @@ export function UsersPanel({ flash, setConfirm }) {
               {shownPeople.map((u, i) => (
                 <div key={u.id} className="yyc-ppl-row">
                   <div className="yyc-ppl-who">
-                    <span className={`yyc-ppl-avatar av${[...(u.email || "?")].reduce((a, c) => a + c.charCodeAt(0), 0) % 4}`} aria-hidden="true">{(u.email || "?")[0].toUpperCase()}</span>
-                    <div style={{ fontSize: 14, fontWeight: 650, lineHeight: 1.3, overflowWrap: "anywhere", minWidth: 0 }}>{u.email}{u.id === meId ? <span style={{ fontWeight: 500, color: P.sub }}> (you)</span> : null}</div>
+                    <span className={`yyc-ppl-avatar av${[...(u.email || "?")].reduce((a, c) => a + c.charCodeAt(0), 0) % 4}`} aria-hidden="true">{(u.name || u.email || "?")[0].toUpperCase()}</span>
+                    <div style={{ fontSize: 14, fontWeight: 650, lineHeight: 1.3, overflowWrap: "anywhere", minWidth: 0 }}><span>{u.name || u.email}</span>{u.id === meId ? <span style={{ fontWeight: 500, color: P.sub }}> (you)</span> : null}{u.name ? <span className="yyc-ppl-email">{u.email}</span> : null}</div>
                   </div>
                   <div className="yyc-ppl-c-role">{roleControl(u)}</div>
                   <div className="yyc-ppl-c-status">{statusBadge(u)}</div>
