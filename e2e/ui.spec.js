@@ -317,8 +317,8 @@ for (const [w, h] of [[375, 667], [1280, 800]]) {
     await expect(toast).toContainText(/backup/i);
     const g = await toast.evaluate((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, vh: innerHeight, vw: innerWidth, bg: getComputedStyle(e).backgroundColor }; });
     expect(g.top).toBeGreaterThan(0); expect(g.bottom).toBeLessThanOrEqual(g.vh); expect(g.left).toBeGreaterThanOrEqual(0); expect(g.right).toBeLessThanOrEqual(g.vw);
-    // the danger look: a light card with a vermilion edge and an icon, NOT the brand crimson and NOT a solid red block like the primary button
-    const look = await toast.evaluate((e) => { const probe = (v) => { const p = document.createElement('i'); p.style.color = getComputedStyle(document.documentElement).getPropertyValue(v); document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c; }; const cs = getComputedStyle(e); return { edge: cs.borderLeftColor, bg: cs.backgroundColor, danger: probe('--red'), brand: probe('--crimson'), icon: !!e.querySelector('.yyc-toast-ico svg') }; });
+    // the danger look: a light card with a vermilion edge and an icon, NOT the brand blue and NOT a solid red block like the primary button
+    const look = await toast.evaluate((e) => { const probe = (v) => { const p = document.createElement('i'); p.style.color = getComputedStyle(document.documentElement).getPropertyValue(v); document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c; }; const cs = getComputedStyle(e); return { edge: cs.borderLeftColor, bg: cs.backgroundColor, danger: probe('--red'), brand: probe('--brand'), icon: !!e.querySelector('.yyc-toast-ico svg') }; });
     expect(look.edge).toBe(look.danger); expect(look.edge).not.toBe(look.brand); expect(look.bg).not.toBe(look.danger); expect(look.bg).not.toBe(look.brand); expect(look.icon).toBe(true);
     const x = toast.getByRole('button', { name: 'Dismiss this message' });
     await expect.poll(async () => { const b = await x.boundingBox(); return Math.min(b.width, b.height); }).toBeGreaterThanOrEqual(43.99); // measured once the toast has finished growing in (it scales from 97%)
@@ -524,8 +524,9 @@ test('UI-01 the page declares its own icon files, and every one of them is serve
   expect((await request.get('/favicon.svg')).headers()['content-type']).toContain('svg');
   expect((await request.get('/favicon.svg')).headers()['content-type']).not.toContain('html'); // not the not-found page
   const svg = await (await request.get('/favicon.svg')).text();
-  expect(svg.toLowerCase()).toContain('#c00000'); // the icon uses the site's crimson
-  expect(svg.toLowerCase()).not.toContain('#00aeef'); // not the old blue
+  expect(svg.toLowerCase()).toContain('#26abe2'); // the icon uses the YYC logo blue
+  expect(svg.toLowerCase()).not.toContain('#c00000'); // not the old crimson
+  expect(svg.toLowerCase()).not.toContain('#00aeef'); // not the old company-logo blue
   expect(svg).not.toContain('863bff'); // and the default purple placeholder is gone
 });
 
@@ -644,11 +645,11 @@ test('UI-02 a selected filter chip keeps its selected look while the pointer is 
   const chip = leverRow(page).getByRole('button', { name: /^Volume/ });
   await chip.click(); // the pointer stays on the chip, so it is also being hovered
   await expect(chip).toHaveAttribute('aria-pressed', 'true');
-  const look = () => chip.evaluate((e) => { const s = getComputedStyle(e), r = document.createElement('i'); r.style.background = getComputedStyle(document.documentElement).getPropertyValue('--crimson-soft'); document.body.appendChild(r); const soft = getComputedStyle(r).backgroundColor; r.remove(); return { bg: s.backgroundColor, soft }; });
-  await expect.poll(async () => { const c = await look(); return c.bg === c.soft; }, { timeout: 3000 }).toBe(true); // the soft crimson of "selected", not the beige of "hovered" (the colour eases in over a fraction of a second)
+  const look = () => chip.evaluate((e) => { const s = getComputedStyle(e), r = document.createElement('i'); r.style.background = getComputedStyle(document.documentElement).getPropertyValue('--brand-soft'); document.body.appendChild(r); const soft = getComputedStyle(r).backgroundColor; r.remove(); return { bg: s.backgroundColor, soft }; });
+  await expect.poll(async () => { const c = await look(); return c.bg === c.soft; }, { timeout: 3000 }).toBe(true); // the soft blue of "selected", not the beige of "hovered" (the colour eases in over a fraction of a second)
 });
 
-/* UX-06: danger (errors, delete) has its own colour and look, never the brand crimson. */
+/* UX-06: danger (errors, delete) has its own colour and look, never the brand blue. */
 test('UX-06 the confirm button of a destructive action is the danger colour, with an icon, and stays so under the pointer', async ({ page }) => {
   await seed(page); await page.goto('/'); await page.locator('.yyc-doc').first().waitFor();
   await unlockAdmin(page);
@@ -656,7 +657,7 @@ test('UX-06 the confirm button of a destructive action is the danger colour, wit
   const btn = page.locator('.yyc-modal .yyc-btn-danger');
   await expect(btn).toBeVisible();
   await expect(btn.locator('svg')).toBeVisible();
-  const colours = (e) => { const probe = (v) => { const p = document.createElement('i'); p.style.color = getComputedStyle(document.documentElement).getPropertyValue(v); document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c; }; return { bg: getComputedStyle(e).backgroundColor, danger: probe('--red'), brand: probe('--crimson'), brandDark: probe('--crimson-dark') }; };
+  const colours = (e) => { const probe = (v) => { const p = document.createElement('i'); p.style.color = getComputedStyle(document.documentElement).getPropertyValue(v); document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c; }; return { bg: getComputedStyle(e).backgroundColor, danger: probe('--red'), brand: probe('--brand'), brandDark: probe('--brand-dark') }; };
   const before = await btn.evaluate(colours);
   expect(before.bg).toBe(before.danger); expect(before.bg).not.toBe(before.brand);
   await btn.hover();
@@ -672,7 +673,7 @@ test('UX-06 the danger and brand colours are clearly different hues in both them
   const hue = (rgb) => { const [r, g, b] = rgb.match(/\d+/g).map(Number).map((v) => v / 255); const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min; if (!d) return 0; let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; return h < 0 ? h + 360 : h; };
   for (const scheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: scheme });
-    const c = await page.evaluate(() => { const probe = (v) => { const p = document.createElement('i'); p.style.color = getComputedStyle(document.documentElement).getPropertyValue(v); document.body.appendChild(p); const x = getComputedStyle(p).color; p.remove(); return x; }; return { danger: probe('--red'), brand: probe('--crimson') }; });
+    const c = await page.evaluate(() => { const probe = (v) => { const p = document.createElement('i'); p.style.color = getComputedStyle(document.documentElement).getPropertyValue(v); document.body.appendChild(p); const x = getComputedStyle(p).color; p.remove(); return x; }; return { danger: probe('--red'), brand: probe('--brand') }; });
     const gap = Math.abs(hue(c.danger) - hue(c.brand));
     expect(gap, `${scheme}: danger ${c.danger} vs brand ${c.brand}`).toBeGreaterThanOrEqual(8); // visibly warmer, not the same red
   }

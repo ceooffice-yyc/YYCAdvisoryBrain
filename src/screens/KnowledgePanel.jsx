@@ -34,7 +34,7 @@ function MnaChoiceModal({ ask, onPick }) {
     <div className="yyc-modal-backdrop">
       <div className="yyc-modal" role="dialog" aria-modal="true" aria-label="M&A or normal case study?" style={{ width: 470, maxWidth: "94vw", padding: 24 }}>
         <div style={{ display: "flex", gap: 12, alignItems: "flex-start", marginBottom: 18 }}>
-          <div style={{ width: 38, height: 38, borderRadius: 10, background: P.goldSoft, color: P.goldText, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <div style={{ width: 38, height: 38, borderRadius: 10, background: P.brandSoft, color: P.brandText, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
             <Icon name="alert" size={18} />
           </div>
           <div>
@@ -79,7 +79,7 @@ function ImportPreviewModal({ t, plan, busy, onCancel, onConfirm }) {
       <div className="yyc-modal" style={{ width: 760, maxWidth: "100%", padding: 24, maxHeight: "90vh", display: "flex", flexDirection: "column" }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
           <div>
-            <div style={{ fontSize: 11, color: P.crimsonText, fontWeight: 750, letterSpacing: ".08em", textTransform: "uppercase" }}>Import backup</div>
+            <div style={{ fontSize: 11, color: P.brandText, fontWeight: 750, letterSpacing: ".08em", textTransform: "uppercase" }}>Import backup</div>
             <h2 style={{ margin: "4px 0 0", fontSize: 20, color: P.title, fontWeight: "bolder" }}>Review what will be imported</h2>
             <div style={{ fontSize: 12.5, color: P.sub, marginTop: 4, lineHeight: 1.5 }}>
               {plan.fileName}{plan.exportedAt ? ` · exported ${new Date(plan.exportedAt).toLocaleString("en-MY")}` : ""} · {plan.docs.length} material{plan.docs.length === 1 ? "" : "s"}: {counts("new")} new, {counts("exists")} already in the library, {counts("deleted")} previously deleted. Nothing is saved until you press Import selected.
@@ -1038,8 +1038,8 @@ export function KnowledgePanel({
             {editDoc.industry_sub ? ` · ${editDoc.industry_sub}` : ""}
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: `2px solid ${P.crimson}`, paddingBottom: 8, marginTop: 26 }}>
-            <div style={{ fontWeight: 750, fontSize: 14, color: P.maroonText }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: `2px solid ${P.brand}`, paddingBottom: 8, marginTop: 26 }}>
+            <div style={{ fontWeight: 750, fontSize: 14, color: P.brandDeepText }}>
               {t.sections} <span style={{ color: P.faint }}>({editDoc.sections.length})</span>
             </div>
             <button className="yyc-btn-secondary" onClick={addSec} style={{ padding: "6px 12px", fontSize: 12 }}>
@@ -1059,8 +1059,8 @@ export function KnowledgePanel({
             </div>
           ))}
 
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: `2px solid ${P.gold}`, paddingBottom: 8, marginTop: 26 }}>
-            <div style={{ fontWeight: 750, fontSize: 14, color: P.maroonText }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: `2px solid ${P.brand}`, paddingBottom: 8, marginTop: 26 }}>
+            <div style={{ fontWeight: 750, fontSize: 14, color: P.brandDeepText }}>
               {t.leverRecords} <span style={{ color: P.faint }}>({editLevers.length})</span>
             </div>
             <button className="yyc-btn-secondary" onClick={addLev} style={{ padding: "6px 12px", fontSize: 12 }}>
@@ -1171,7 +1171,7 @@ export function KnowledgePanel({
             <b style={{ color: P.ink }}>{t.problemSig}:</b> {extraction.problem_signature}
           </div>
 
-          <div style={{ fontWeight: 750, fontSize: 14, marginTop: 24, color: P.maroonText }}>
+          <div style={{ fontWeight: 750, fontSize: 14, marginTop: 24, color: P.brandDeepText }}>
             {t.sections} <span style={{ color: P.faint }}>({(extraction.sections || []).length})</span>
           </div>
           {(extraction.sections || []).map((s, i) => (
@@ -1184,7 +1184,7 @@ export function KnowledgePanel({
           ))}
 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 20 }}>
-            <div style={{ fontWeight: 750, fontSize: 14, color: P.maroonText }}>
+            <div style={{ fontWeight: 750, fontSize: 14, color: P.brandDeepText }}>
               {t.leverRecords} <span style={{ color: P.faint }}>({(extraction.levers || []).length})</span>
             </div>
             <button className="yyc-btn-secondary" onClick={addRecord} style={{ padding: "6px 12px", fontSize: 12 }}>
@@ -1200,7 +1200,7 @@ export function KnowledgePanel({
           {(extraction.levers || []).map((l, i) => {
             return (
             <div id={`review-record-${i}`} key={i} className="yyc-rec-row" style={{ display: "flex", gap: 12, alignItems: "flex-start", borderTop: i ? `1px solid ${P.line}` : "none", padding: "12px 0", opacity: l.skip ? 0.45 : 1 }}>
-              <span className="yyc-rec-pill" style={{ background: P.goldSoft, color: P.goldText, border: `1px solid rgba(184,134,11,0.4)`, fontSize: 11, fontWeight: 750, padding: "3px 11px", whiteSpace: "nowrap", borderRadius: 999 }}>
+              <span className="yyc-rec-pill" style={{ background: P.brandSoft, color: P.brandText, border: `1px solid rgba(var(--brand-rgb),0.4)`, fontSize: 11, fontWeight: 750, padding: "3px 11px", whiteSpace: "nowrap", borderRadius: 999 }}>
                 {leverTag(t, l)}
               </span>
               <div className="yyc-rec-main" style={{ flex: 1, minWidth: 0 }}>
@@ -1287,7 +1287,7 @@ export function KnowledgePanel({
     const readyOn = bulkItems.filter((x) => x.status === "ready" && x.include !== false).length;
     const statusLabel = { ready: "Waiting for you to start", pending: t.statusPending, extracting: t.statusExtracting, done: t.statusDone, error: t.statusError, offer: t.statusOffer };
     const fmtDone = (it) => (it.status === "done" && it.elapsed ? `${statusLabel.done} · ${fmtElapsed(it.elapsed)}` : statusLabel[it.status]);
-    const statusColor = { ready: P.goldDark, pending: P.faint, extracting: P.maroon, done: P.green, error: P.red, offer: P.goldDark };
+    const statusColor = { ready: P.goldDark, pending: P.faint, extracting: P.brandDeep, done: P.green, error: P.red, offer: P.goldDark };
     const sum = summarizeTicked(bulkItems, bulkTicks, flagsOf);
     const allTicked = doneN > 0 && sum.docs === doneN;
     const saving = !!bulkSaving;
@@ -1347,7 +1347,7 @@ export function KnowledgePanel({
                 <input type="checkbox" aria-label={`Select ${it.title}`} checked={isTicked(it, bulkTicks, flagsOf(it))} disabled={saving} onChange={(e) => setTick(it.id, e.target.checked)} style={{ flexShrink: 0 }} />
               )}
               {it.status === "extracting" ? (
-                <span className="yyc-spin" style={{ width: 14, height: 14, borderRadius: "50%", border: `2px solid ${P.line}`, borderTopColor: P.maroon, display: "inline-block", flexShrink: 0 }} />
+                <span className="yyc-spin" style={{ width: 14, height: 14, borderRadius: "50%", border: `2px solid ${P.line}`, borderTopColor: P.brandDeep, display: "inline-block", flexShrink: 0 }} />
               ) : (
                 <span style={{ color: statusColor[it.status], fontSize: 15, flexShrink: 0, width: 14, textAlign: "center" }}>
                   {it.status === "done" ? "✓" : it.status === "error" ? "✗" : it.status === "offer" ? "?" : "○"}
@@ -1504,9 +1504,9 @@ export function KnowledgePanel({
                   const done = me < cur;
                   const activeNow = me === cur;
                   return (
-                    <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 5, color: done ? P.greenText : activeNow ? P.maroonText : P.faint }}>
+                    <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 5, color: done ? P.greenText : activeNow ? P.brandDeepText : P.faint }}>
                       {done ? <Icon name="check" size={12} /> : activeNow ? (
-                        <span className="yyc-spin" style={{ width: 11, height: 11, borderRadius: "50%", border: `2px solid ${P.line}`, borderTopColor: P.maroon, display: "inline-block" }} />
+                        <span className="yyc-spin" style={{ width: 11, height: 11, borderRadius: "50%", border: `2px solid ${P.line}`, borderTopColor: P.brandDeep, display: "inline-block" }} />
                       ) : "○"}
                       {label}
                     </span>
@@ -1594,7 +1594,7 @@ export function KnowledgePanel({
           title={t.pickLeverTitle}
           onClick={() => setStatPicker(true)}
           onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setStatPicker(true)}
-          style={{ outline: leverFilter !== "all" ? `2px solid ${P.gold}` : undefined }}
+          style={{ outline: leverFilter !== "all" ? `2px solid ${P.brand}` : undefined }}
         >
           <div className="yyc-stat-inner">
             <div className="yyc-stat-icon is-gold"><Icon name="scale" size={18} /></div>
@@ -1612,9 +1612,9 @@ export function KnowledgePanel({
             </span>
           </div>
         </div>
-        <div className="yyc-stat is-green">
+        <div className="yyc-stat is-coverage">
           <div className="yyc-stat-inner">
-            <div className="yyc-stat-icon is-green"><Icon name="grid" size={18} /></div>
+            <div className="yyc-stat-icon is-coverage"><Icon name="grid" size={18} /></div>
             <div style={{ flex: 1 }}>
               <div className="yyc-stat-label">{t.coverage}</div>
               <div style={{ display: "flex", alignItems: "flex-end", gap: 3, height: 26, marginTop: 6 }}>
@@ -1629,7 +1629,7 @@ export function KnowledgePanel({
                       style={{
                         width: 6, cursor: "pointer",
                         height: `${Math.max(6, (n / maxPerLever) * 100)}%`,
-                        background: isActive ? P.crimson : (n ? P.green : P.line),
+                        background: !n ? P.line : isActive ? "var(--bar-sel)" : leverFilter !== "all" ? "var(--bar-dim)" : "var(--bar)",
                         borderRadius: 2, transition: "all .2s",
                       }}
                     />
@@ -1726,7 +1726,7 @@ export function KnowledgePanel({
               return (
                 <div key={docId} className="yyc-lever-group">
                   <div className="yyc-lever-group-head">
-                    <Icon name="book" size={14} color={P.maroonText} />
+                    <Icon name="book" size={14} color={P.brandDeepText} />
                     <span className="yyc-lever-group-title">{meta?.title || records[0]?.doc_title || "(unknown)"}</span>
                     <span className="yyc-lever-group-count">({records.length})</span>
                     <span style={{ marginLeft: "auto", fontSize: 11.5, color: P.faint, fontWeight: 600 }}>
@@ -1782,7 +1782,7 @@ export function KnowledgePanel({
           <div className="yyc-modal yyc-edit-record-modal" style={{ width: 700, maxWidth: "100%", padding: 26 }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 2, paddingBottom: 16, borderBottom: `1px solid ${P.line}` }}>
               <div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: P.crimsonText, letterSpacing: ".08em", textTransform: "uppercase" }}>{t.levers[editLeverRecord.lever] || editLeverRecord.lever}</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: P.brandText, letterSpacing: ".08em", textTransform: "uppercase" }}>{t.levers[editLeverRecord.lever] || editLeverRecord.lever}</div>
                 <h2 style={{ margin: "4px 0 0", fontSize: 21, letterSpacing: "-.02em", color: P.title, fontWeight: "bolder"}}>{t.editTitle}</h2>
               </div>
               <button className="yyc-icon-btn" onClick={() => setEditLeverRecord(null)} disabled={busy} title={t.cancel} aria-label={t.cancel}><Icon name="close" size={13} /></button>

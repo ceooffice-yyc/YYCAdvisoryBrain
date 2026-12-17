@@ -68,6 +68,7 @@ export default function App() {
   const toastSeq = useRef(0);
   const toastsRef = useRef([]);
   const [confirm, setConfirm] = useState(null);
+  const [, setNameTick] = useState(0); // bumped when the person changes their own name in the profile, so the sidebar shows it
   const [profileOpen, setProfileOpen] = useState(false); // the signed-in person's profile window
   const [chatAll, setChatAll] = useState([]); // every message, deleted ones included
   const chatOkRef = useRef(false);
@@ -188,7 +189,7 @@ export default function App() {
   };
   const exitBlocked = isAdmin && (adminLocked || confirm !== null || !!route.doc);
   const profileBlocked = exitBlocked || kbWorking || confirm !== null; // nothing in progress may be disturbed by opening the profile, changing the password or logging out
-  const profileInitial = ((signedUser && signedUser.email) || "?").charAt(0).toUpperCase();
+  const profileInitial = ((signedUser && (signedUser.name || signedUser.email)) || "?").charAt(0).toUpperCase();
 
   useEffect(() => {
     (async () => {
@@ -288,7 +289,7 @@ export default function App() {
     return (
       <div style={{ background: P.paper, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: P.ink, fontFamily: fontStack, padding: 24, textAlign: "center" }}>
         <div>
-          <div style={{ width: 56, height: 56, borderRadius: 16, background: P.crimsonSoft, color: P.crimsonText, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
+          <div style={{ width: 56, height: 56, borderRadius: 16, background: P.brandSoft, color: P.brandText, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
             <Icon name="alert" size={26} />
           </div>
           <div style={{ fontWeight: 700, fontSize: 16 }}>{T.en.loadErr}</div>
@@ -323,7 +324,7 @@ export default function App() {
               const active = tab === item.key;
               return (
                 <button key={item.key} className={`yyc-nav-item ${active ? "is-active" : ""}`} onClick={() => setTab(item.key)} onPointerEnter={() => PRELOAD[item.key]?.preload()} onFocus={() => PRELOAD[item.key]?.preload()}>
-                  <span className="yyc-nav-ico"><Icon name={item.icon} size={17} /></span><span className="yyc-nav-text">{item.label}</span>{item.badge > 0 && <span className="yyc-nav-badge" aria-label={`${item.badge} waiting`}>{item.badge}</span>}{item.key === "kb" && kbWorking && <span className="yyc-spin" title="Extracting in the background…" style={{ marginLeft: "auto", width: 11, height: 11, borderRadius: "50%", border: "2px solid rgba(128,0,0,.25)", borderTopColor: P.maroon, display: "inline-block", flexShrink: 0 }} />}
+                  <span className="yyc-nav-ico"><Icon name={item.icon} size={17} /></span><span className="yyc-nav-text">{item.label}</span>{item.badge > 0 && <span className="yyc-nav-badge" aria-label={`${item.badge} waiting`}>{item.badge}</span>}{item.key === "kb" && kbWorking && <span className="yyc-spin" title="Extracting in the background…" style={{ marginLeft: "auto", width: 11, height: 11, borderRadius: "50%", border: "2px solid rgba(128,0,0,.25)", borderTopColor: P.brandDeep, display: "inline-block", flexShrink: 0 }} />}
                 </button>
               );
             })}
@@ -349,7 +350,7 @@ export default function App() {
               >
                 <span className="yyc-avatar">{profileInitial}</span>
                 <span style={{ minWidth: 0, flex: 1 }}>
-                  <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{signedUser.email}</span>
+                  <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{signedUser.name || signedUser.email}</span>
                   <span style={{ display: "block", fontSize: 11, color: P.sub, marginTop: 1 }}>{{ admin: "Admin", editor: "Editor" }[signedUser.role] || (signedUser.isAdmin ? "Admin" : "Viewer")} · Profile</span>
                 </span>
               </button>
@@ -466,7 +467,7 @@ export default function App() {
               const active = tab === item.key;
               return (
                 <button key={item.key} className={`yyc-botnav-item ${active ? "is-active" : ""}`} title={item.label} aria-current={active ? "page" : undefined} onClick={() => setTab(item.key)} onTouchStart={() => PRELOAD[item.key]?.preload()}>
-                  <Icon name={item.icon} size={20} /><span className="yyc-botnav-label">{item.label}</span>{item.badge > 0 && <span className="yyc-nav-badge" aria-label={`${item.badge} waiting`}>{item.badge}</span>}{item.key === "kb" && kbWorking && <span className="yyc-spin" title="Extracting in the background…" style={{ marginLeft: 4, width: 11, height: 11, borderRadius: "50%", border: "2px solid rgba(128,0,0,.25)", borderTopColor: P.maroon, display: "inline-block", flexShrink: 0 }} />}
+                  <Icon name={item.icon} size={20} /><span className="yyc-botnav-label">{item.label}</span>{item.badge > 0 && <span className="yyc-nav-badge" aria-label={`${item.badge} waiting`}>{item.badge}</span>}{item.key === "kb" && kbWorking && <span className="yyc-spin" title="Extracting in the background…" style={{ marginLeft: 4, width: 11, height: 11, borderRadius: "50%", border: "2px solid rgba(128,0,0,.25)", borderTopColor: P.brandDeep, display: "inline-block", flexShrink: 0 }} />}
                 </button>
               );
             })}
@@ -495,7 +496,7 @@ export default function App() {
           />
         </Suspense></ScreenBoundary>
       )}
-      {profileOpen && signedUser && <ScreenBoundary><Suspense fallback={null}><ProfileModal user={signedUser} onClose={() => setProfileOpen(false)} /></Suspense></ScreenBoundary>}
+      {profileOpen && signedUser && <ScreenBoundary><Suspense fallback={null}><ProfileModal user={signedUser} onClose={() => setProfileOpen(false)} onChanged={() => setNameTick((x) => x + 1)} /></Suspense></ScreenBoundary>}
       {confirm && <ConfirmModal {...confirm} onCancel={() => setConfirm(null)} onConfirm={() => { confirm.onConfirm(); setConfirm(null); }} />}
       <CopyFallback />
       {toasts.length > 0 && (

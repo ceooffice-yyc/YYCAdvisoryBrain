@@ -19,7 +19,7 @@ export function AdminGate({ t, config, onOk, onClose }) {
     <div className="yyc-modal-backdrop" onClick={onClose}>
       <div className="yyc-modal" style={{ width: 400, padding: 26 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
-          <div style={{ width: 42, height: 42, borderRadius: 11, background: P.crimson, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div style={{ width: 42, height: 42, borderRadius: 11, background: P.brandFill, color: "var(--on-brand)", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <Icon name="lock" size={18} />
           </div>
           <div style={{ fontSize: 16, fontWeight: 750 }}>{t.passPrompt}</div>

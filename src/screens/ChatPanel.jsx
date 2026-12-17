@@ -9,6 +9,7 @@ import { findNames } from "../../server/ask/names.js";
 import { createReveal } from "../lib/reveal.js";
 import { abortable } from "../lib/abortable.js";
 import { DraftAnswer } from "./DraftAnswer.jsx";
+import { BrandMark } from "../ui/BrandMark.jsx";
 import { createDraftStore } from "../lib/draftStore.js";
 import { askAI, describeAskError } from "../lib/ai.js";
 import { P } from "../theme.js";
@@ -345,7 +346,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
         <div className="yyc-chat-scroll" ref={scrollBoxRef}>
           {msgs.length === 0 ? (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "center", minHeight: "100%", flexShrink: 0, color: P.faint, textAlign: "left", padding: 20 }}>
-              <div style={{ width: 60, height: 60, flexShrink: 0, borderRadius: 18, background: P.crimsonSoft, color: P.crimsonText, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 16 }}>
+              <div style={{ width: 60, height: 60, flexShrink: 0, borderRadius: 18, background: P.brandSoft, color: P.brandText, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 16 }}>
                 <Icon name="brain" size={26} />
               </div>
               <div style={{ fontSize: 15, fontWeight: 700, color: P.ink, marginBottom: 6 }}>Ask the Brain</div>
@@ -371,7 +372,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
             msgs.map((m, i) => (
               <div key={i} className={`yyc-msg-row ${m.role === "user" ? "is-user" : ""}`}>
                 {m.role === "ai" && (
-                  <div className={`yyc-avatar is-ai ${m.refused ? "is-refused" : ""}`}><Icon name="brain" size={13} /></div>
+                  <div className={`yyc-avatar is-ai ${m.refused ? "is-refused" : ""}`}><BrandMark size={32} /></div>
                 )}
                 <div style={{ maxWidth: "82%", textAlign: m.role === "user" ? "right" : undefined }}>
                   {(m.role === "user" || m.refused || m.text) && (
@@ -435,7 +436,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
           {busy && <DraftAnswer store={draftStore} scroller={scrollBoxRef} note={progress.step?.id === "online" ? t.think.live.online : t.draftNote} />}
           {busy && !writing && (
             <div className="yyc-msg-row">
-              <div className="yyc-avatar is-ai"><Icon name="brain" size={13} /></div>
+              <div className="yyc-avatar is-ai"><BrandMark size={32} /></div>
               <ThinkingLive t={t} step={progress.step} found={progress.found}
                 note={webActive && !progress.step && !(msgs[msgs.length - 1] || {}).text?.startsWith(t.causeAsk) ? t.webSearching : ""} />
             </div>

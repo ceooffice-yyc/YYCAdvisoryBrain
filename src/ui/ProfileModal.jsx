@@ -1,12 +1,14 @@
-// The signed-in person's profile: email, change password, log out.
+// The signed-in person's profile: full name (they can change it), email, change password, log out.
 // Split out of src/App.jsx (PERF-02): the code is unchanged, only moved.
 import { useEffect, useState } from "react";
 import { P } from "../theme.js";
 import { Icon } from "./Icon.jsx";
+import { NameForm } from "./NameForm.jsx";
 
 /* The signed-in person's profile: who they are, change password, log out. While a password is being saved nothing else can be pressed or closed. */
-export function ProfileModal({ user, onClose }) {
-  const [view, setView] = useState("main"); // "main" | "password"
+export function ProfileModal({ user, onClose, onChanged }) {
+  const [view, setView] = useState("main"); // "main" | "password" | "name"
+  const [nameDone, setNameDone] = useState(false);
   const [cur, setCur] = useState("");
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
@@ -35,21 +37,28 @@ export function ProfileModal({ user, onClose }) {
     <div className="yyc-modal-backdrop" onClick={() => { if (!busy) onClose(); }}>
       <div className="yyc-modal" role="dialog" aria-modal="true" aria-label="Your profile" style={{ width: 400, maxWidth: "94vw", padding: 24 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18 }}>
-          <span className="yyc-avatar" style={{ width: 44, height: 44, fontSize: 18 }}>{(user.email || "?").charAt(0).toUpperCase()}</span>
+          <span className="yyc-avatar" style={{ width: 44, height: 44, fontSize: 18 }}>{(user.name || user.email || "?").charAt(0).toUpperCase()}</span>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontSize: 15, fontWeight: 750, overflowWrap: "anywhere", lineHeight: 1.3 }}>{user.email}</div>
-            <div style={{ fontSize: 12.5, color: P.sub, marginTop: 2 }}>{{ admin: "Admin", editor: "Editor" }[user.role] || (user.isAdmin ? "Admin" : "Viewer")}</div>
+            <div style={{ fontSize: 15, fontWeight: 750, overflowWrap: "anywhere", lineHeight: 1.3 }}>{user.name || user.email}</div>
+            <div style={{ fontSize: 12.5, color: P.sub, marginTop: 2, overflowWrap: "anywhere" }}>{user.name ? `${user.email} · ` : ""}{{ admin: "Admin", editor: "Editor" }[user.role] || (user.isAdmin ? "Admin" : "Viewer")}</div>
           </div>
           <button className="yyc-btn-secondary" style={{ padding: "5px 9px", ...lock }} onClick={onClose} disabled={busy} aria-label="Close"><Icon name="close" size={13} /></button>
         </div>
 
-        {view === "main" ? (
+        {view === "name" ? (
+          <NameForm value={user.name || ""} label="Your full name" hint="Shown to the admins in the people list and the Activity log." onCancel={() => setView("main")}
+            onSave={async (nm) => { const out = await window.db.profileSetName(nm); window.storage.user = { ...window.storage.user, name: out.name }; if (onChanged) onChanged(); setNameDone(true); setView("main"); }} />
+        ) : view === "main" ? (
           <div style={{ display: "grid", gap: 10 }}>
+            {nameDone && <div role="status" style={{ fontSize: 13, color: P.greenText, fontWeight: 650 }}>Your name was saved.</div>}
             {done && <div role="status" style={{ fontSize: 13, color: P.greenText, fontWeight: 650 }}>Your password was changed.</div>}
-            <button className="yyc-btn-secondary" style={{ justifyContent: "center", ...lock }} disabled={busy} onClick={() => { setDone(false); setErr(""); setView("password"); }}>
+            <button className="yyc-btn-secondary" style={{ justifyContent: "center", ...lock }} disabled={busy} onClick={() => { setNameDone(false); setDone(false); setView("name"); }}>
+              <Icon name="pencil" size={14} /> {user.name ? "Edit name" : "Add your name"}
+            </button>
+            <button className="yyc-btn-secondary" style={{ justifyContent: "center", ...lock }} disabled={busy} onClick={() => { setDone(false); setNameDone(false); setErr(""); setView("password"); }}>
               <Icon name="lock" size={14} /> Change password
             </button>
-            <button className="yyc-btn-primary" style={{ justifyContent: "center", ...lock }} disabled={busy} onClick={logout}>
+            <button className="yyc-btn-logout" style={{ justifyContent: "center", ...lock }} disabled={busy} onClick={logout}>
               <Icon name="arrowRight" size={14} /> {busy ? "Logging out…" : "Log out"}
             </button>
           </div>

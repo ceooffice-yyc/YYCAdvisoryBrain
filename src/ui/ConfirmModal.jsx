@@ -10,7 +10,7 @@ export function ConfirmModal({ message, title, details, confirmLabel = "Confirm"
     <div className="yyc-modal-backdrop" onClick={onCancel}>
       <div className="yyc-modal" role="dialog" aria-modal="true" aria-label={title || message} style={{ width: 440, maxWidth: "94vw", padding: 24 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", gap: 12, alignItems: "flex-start", marginBottom: 18 }}>
-          <div style={{ width: 38, height: 38, borderRadius: 10, background: danger ? P.redSoft : P.goldSoft, color: danger ? P.redText : P.goldText, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <div style={{ width: 38, height: 38, borderRadius: 10, background: danger ? P.redSoft : P.brandSoft, color: danger ? P.redText : P.brandText, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
             <Icon name={danger ? "alert" : "check"} size={18} />
           </div>
           <div style={{ paddingTop: title ? 0 : 6 }}>

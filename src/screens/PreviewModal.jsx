@@ -67,7 +67,7 @@ export function PreviewModal({ t, lang, data, levers, onClose }) {
             <div className="yyc-paper" style={{ background: P.card, borderRadius: 12, boxShadow: P.s2, maxWidth: 680, margin: "0 auto", padding: "40px 46px" }}>
               <style>{`
                 .yyc-docview h1 { font-size: 22px; font-weight: 800; margin: 18px 0 10px; line-height: 1.3; }
-                .yyc-docview h2 { font-size: 18px; font-weight: 750; margin: 16px 0 8px; line-height: 1.3; color: ${P.maroonText}; }
+                .yyc-docview h2 { font-size: 18px; font-weight: 750; margin: 16px 0 8px; line-height: 1.3; color: ${P.brandDeepText}; }
                 .yyc-docview h3 { font-size: 15.5px; font-weight: 700; margin: 14px 0 6px; }
                 .yyc-docview p { font-size: 14px; line-height: 1.75; margin: 0 0 10px; }
                 .yyc-docview ul, .yyc-docview ol { padding-left: 22px; margin: 0 0 10px; }
@@ -126,7 +126,7 @@ export function PreviewModal({ t, lang, data, levers, onClose }) {
               })}
               {!hasHtml && (
                 <>
-                  <div style={{ fontWeight: 750, fontSize: 13, color: P.maroonText, margin: "22px 0 10px", textTransform: "uppercase", letterSpacing: ".04em" }}>
+                  <div style={{ fontWeight: 750, fontSize: 13, color: P.brandDeepText, margin: "22px 0 10px", textTransform: "uppercase", letterSpacing: ".04em" }}>
                     {t.fullText}
                   </div>
                   <div style={{ fontSize: 13.5, whiteSpace: "pre-wrap", lineHeight: 1.7, color: P.ink, background: P.card, padding: 20, borderRadius: 12, border: `1px solid ${P.line}` }}>

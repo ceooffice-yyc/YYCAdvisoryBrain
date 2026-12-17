@@ -177,7 +177,7 @@ export function LeverManagerModal({ t, config, setConfig, setConfirm, setAdminLo
       <div className="yyc-modal yyc-edit-record-modal" style={{ width: 640, maxWidth: "100%", padding: 24, maxHeight: "90vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
           <div>
-            <div style={{ fontSize: 11, color: P.crimsonText, fontWeight: 750, letterSpacing: ".08em", textTransform: "uppercase" }}>Admin settings</div>
+            <div style={{ fontSize: 11, color: P.brandText, fontWeight: 750, letterSpacing: ".08em", textTransform: "uppercase" }}>Admin settings</div>
             <h2 style={{ margin: "4px 0 0", fontSize: 20, color: P.title, fontWeight: "bolder" }}>Lever Categories</h2>
           </div>
           <button className="yyc-icon-btn" onClick={onClose} disabled={busy} title={t.close} aria-label={t.close}><Icon name="close" size={13} /></button>

@@ -123,7 +123,7 @@ export function ExplorerPanel({ t, levers, index, openPreview, canEdit, config, 
             <div key={docId} style={{ ...S.card, padding: 0, marginBottom: 14, overflow: "hidden" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "13px 18px", borderBottom: `1px solid ${P.line}`, background: P.wash }}>
                 <button onClick={() => openPreview(docId)}
-                  style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: 14.5, fontWeight: 750, color: P.maroonText, textAlign: "left" }}>
+                  style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: 14.5, fontWeight: 750, color: P.brandDeepText, textAlign: "left" }}>
                   {meta.title || "—"}
                 </button>
                 {meta.industry_main && (

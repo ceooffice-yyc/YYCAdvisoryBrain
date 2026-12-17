@@ -1,7 +1,7 @@
 /* Design tokens for the whole site (UI-01, UI-02). Components use these names, never raw colours, so the light and dark themes and any
    contrast fix are a one-place change. The app's palette object `P` in src/App.jsx points at these variables.
-   Two kinds of colour token: a plain one (e.g. --crimson) is a FILL that carries white text or draws a border; its "-text" partner
-   (e.g. --crimson-text) is the same hue tuned to be READ on the page background. In the light theme they are the same colour. */
+   Two kinds of colour token: a plain one (e.g. --brand) is a FILL that carries white text or draws a border; its "-text" partner
+   (e.g. --brand-text) is the same hue tuned to be READ on the page background. In the light theme they are the same colour. */
 /* The one typeface of the site, served from /fonts (Inter 5.3.2, SIL Open Font License, see /fonts/INTER-LICENSE.txt). It is a variable font, so every weight the
    design uses (500 to 800, including 650 and 750) is exact. "Inter" here is OUR file: it is used even on a computer that has another Inter installed, so nothing
    depends on what the device or the browser happens to have. font-display: swap = until the file arrives (or if it never does) the text shows at once in the next
@@ -15,30 +15,39 @@
 :root {
   color-scheme: light dark;
 
-  --paper: #FAF7F2; --paper-deep: #F3EDE3; --card: #FFFFFF; --wash: #F5F0E8;
-  --ink: #1A1614; --sub: #645D55; --faint: #6F675E;
-  --line: #EDE7DE; --line-dark: #D8CFC2;
+  --paper: #EAF5FC; --paper-deep: #DDEEF9; --card: #FFFFFF; --wash: #E3F3FC;
+  --ink: #0F1B26; --sub: #3F5366; --faint: #506A7E;
+  --line: #D2E7F4; --line-dark: #B3D3E8;
 
-  --crimson: #C00000; --crimson-dark: #9A0000; --crimson-soft: #FDEDED; --crimson-text: #B00000;
-  --maroon: #7A0A0A; --maroon-text: #7A0A0A; --title: #2A0505;
-  --brand-rgb: 154, 0, 0;                   /* the brand colour as r, g, b, for shadows */
+  --brand: #26ABE2; --brand-dark: #1E9ED6; --brand-soft: #DDF1FB; --brand-text: #0F6495;
+  --brand-fill: #1877B5; --brand-fill-hover: #0F5F93; /* the blue of a button or badge that carries WHITE text (4.8:1 and 6.8:1); the pure logo blue (--brand) is too light for white text */
+  --brand-deep: #0A4F72; --brand-deep-text: #0A4F72; --title: #08293C;
+  --brand-rgb: 38, 171, 226;                   /* the brand colour as r, g, b, for shadows */
   --gold: #B8860B; --gold-dark: #8A6508; --gold-soft: #FFF6DC; --gold-text: #7A5906;
   --green: #0E7C4A; --green-soft: #E6F5EC; --green-text: #0B6B40;
-  /* DANGER (errors, delete): a warmer vermilion, deliberately NOT the brand crimson above, so "something is wrong" never looks like "our colour". White on --red is 4.8:1. */
+  /* DANGER (errors, delete): a warmer vermilion, deliberately NOT the brand blue above, so "something is wrong" never looks like "our colour". White on --red is 4.8:1. */
   --red: #D4380D; --red-soft: #FFEEE8; --red-text: #B02A08; --danger-rgb: 212, 56, 13;
+  --logout-bg: #FDECEC; --logout-bg-hover: #FADCDC; --logout-ink: #B3261E; --logout-line: #F2B8B5; /* Log out: a light red, not a solid block */
   --blue: #3D4B6E; --blue-soft: #EEF0F5; --blue-text: #3D4B6E;
 
-  --on-fill: #FFFFFF;                 /* text on a crimson / maroon / red fill */
-  --toast-bg: #1A1614; --toast-ink: #FFFFFF;
+  /* Design D "Soft Frost": a pale blue gradient page, a frosted sidebar with a white pill for the open tab, blue-tinted shadows, gradient buttons. */
+  --page-bg: linear-gradient(160deg, #E3F3FD 0%, #F6FBFF 60%); --side-bg: rgba(255, 255, 255, 0.72);
+  --nav-active-bg: #FFFFFF; --nav-active-shadow: 0 4px 14px -6px rgba(24, 119, 181, 0.35);
+  --fill-grad: linear-gradient(135deg, #1A7BB9, #125F92); /* a button that carries white text: 4.6:1 at the light end, 7:1 at the dark end */
+  --bar: #26ABE2; --bar-sel: #0A4F72; --bar-dim: rgba(38, 171, 226, 0.35); /* the lever coverage bars: medium blue; the chosen lever dark, the others pale */
+  --on-fill: #FFFFFF;                 /* text on a brand-deep / red fill */
+  --bubble-user: linear-gradient(135deg, #BFE6FA 0%, #9FD6F2 100%); --bubble-user-ink: #0F1B26; --bubble-user-line: #86C8EA; /* your own message: a soft sky wash */
+  --on-brand: #FFFFFF;                /* text on a --brand-fill button or badge */
+  --toast-bg: #0F1B26; --toast-ink: #FFFFFF;
   --glass: rgba(255, 255, 255, 0.92); /* the sticky bars on small screens */
-  --backdrop: rgba(26, 22, 20, 0.5);
+  --backdrop: rgba(15, 27, 38, 0.5);
 
-  --s1: 0 1px 2px rgba(26, 22, 20, 0.04), 0 1px 3px rgba(26, 22, 20, 0.03);
-  --s2: 0 2px 4px rgba(26, 22, 20, 0.05), 0 6px 16px rgba(26, 22, 20, 0.06);
-  --s3: 0 4px 12px rgba(26, 22, 20, 0.08), 0 16px 40px rgba(26, 22, 20, 0.10);
-  --focus: 0 0 0 3px rgba(192, 0, 0, 0.18);
-  --ring: #1A1614;                    /* keyboard focus outline */
-  --select-bg: #ffd4d4; --select-ink: #1A1614; /* selected text: a soft crimson wash instead of the browser blue (dark text on it is about 11:1) */
+  --s1: 0 1px 2px rgba(24, 119, 181, 0.07), 0 4px 14px -6px rgba(24, 119, 181, 0.18);
+  --s2: 0 2px 6px rgba(24, 119, 181, 0.08), 0 10px 26px -10px rgba(24, 119, 181, 0.35);
+  --s3: 0 6px 16px rgba(24, 119, 181, 0.10), 0 22px 48px -14px rgba(24, 119, 181, 0.40);
+  --focus: 0 0 0 3px rgba(38, 171, 226, 0.22);
+  --ring: #0F1B26;                    /* keyboard focus outline */
+  --select-bg: #BFE6F7; --select-ink: #0F1B26; /* selected text: a soft YYC-blue wash (dark text on it is about 13:1) */
 
   --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-pill: 999px;
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
@@ -60,29 +69,33 @@
 /* Dark theme: follows the device setting. Tuned separately, not inverted: fills stay deep enough for white text, reading colours are lighter. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #151111; --paper-deep: #1B1616; --card: #1F1919; --wash: #2A2222;
-    --ink: #F4EDEA; --sub: #C2B5AF; --faint: #A99C96;
-    --line: #322929; --line-dark: #4B3F3F;
+    --paper: #0D1720; --paper-deep: #101C27; --card: #142230; --wash: #1B2B3A;
+    --ink: #E8F0F6; --sub: #A9BAC8; --faint: #8FA2B2;
+    --line: #223445; --line-dark: #345066;
 
-    --crimson: #C22F28; --crimson-dark: #A3241E; --crimson-soft: #3A1B1A; --crimson-text: #FF9A91;
-    --maroon: #8E1F1F; --maroon-text: #F2B0A8; --title: #FBEDEA;
-    --brand-rgb: 194, 47, 40;
+    --brand: #26ABE2; --brand-dark: #4BBDEA; --brand-soft: #12354A; --brand-text: #7CCDF3;
+    --brand-deep: #0F5D8A; --brand-deep-text: #A8DCF5; --title: #E8F6FF;
+    --brand-rgb: 38, 171, 226;
     --gold: #C9981C; --gold-dark: #E0B648; --gold-soft: #33290F; --gold-text: #EDC865;
     --green: #2E9F69; --green-soft: #15301F; --green-text: #7FDCAA;
     --red: #CF3A14; --red-soft: #3D1E15; --red-text: #FF9A78; --danger-rgb: 232, 96, 60;
+    --logout-bg: #3A2328; --logout-bg-hover: #47262B; --logout-ink: #FFA8A0; --logout-line: #6B3A40;
     --blue: #7E8EC0; --blue-soft: #222739; --blue-text: #B4C0EA;
 
     --on-fill: #FFFFFF;
-    --toast-bg: #F4EDEA; --toast-ink: #1A1614;
-    --glass: rgba(31, 25, 25, 0.92);
+    --on-brand: #FFFFFF;
+    --page-bg: var(--paper); --side-bg: var(--card); --nav-active-bg: var(--brand-soft); --nav-active-shadow: none; --bar-sel: #CDEFFC;
+    --bubble-user: linear-gradient(135deg, #1F6A92 0%, #17506F 100%); --bubble-user-ink: #FFFFFF; --bubble-user-line: #2C88B8;
+    --toast-bg: #E8F0F6; --toast-ink: #0F1B26;
+    --glass: rgba(20, 34, 48, 0.92);
     --backdrop: rgba(0, 0, 0, 0.62);
 
     --s1: 0 1px 2px rgba(0, 0, 0, 0.35);
     --s2: 0 2px 6px rgba(0, 0, 0, 0.4), 0 8px 20px rgba(0, 0, 0, 0.3);
     --s3: 0 6px 16px rgba(0, 0, 0, 0.45), 0 18px 44px rgba(0, 0, 0, 0.4);
-    --focus: 0 0 0 3px rgba(255, 154, 145, 0.3);
-    --ring: #F4EDEA;
-    --select-bg: #7A2B27; --select-ink: #FFF4F2; /* about 9:1 */
+    --focus: 0 0 0 3px rgba(124, 205, 243, 0.32);
+    --ring: #E8F0F6;
+    --select-bg: #1F5F86; --select-ink: #FFFFFF; /* about 9:1 */
   }
 }
 
@@ -115,9 +128,9 @@ textarea { resize: none !important; }
 
 /* ───────── Sign-in screens (src/Root.jsx) ───────── */
 .auth-page { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; background:
-    radial-gradient(1200px 500px at 50% -10%, var(--crimson-soft), transparent 70%), var(--paper); }
+    radial-gradient(1200px 500px at 50% -10%, var(--brand-soft), transparent 70%), var(--paper); }
 .auth-card { position: relative; width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 32px 28px 26px; box-shadow: var(--s3); overflow: hidden; }
-.auth-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, var(--crimson) 0%, var(--maroon) 60%, var(--gold) 100%); }
+.auth-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, var(--brand) 0%, var(--brand-deep) 60%, var(--gold) 100%); }
 .auth-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
 .auth-brand svg { width: 48px; height: 48px; flex-shrink: 0; border-radius: 13px; box-shadow: 0 8px 16px -8px rgba(var(--brand-rgb), 0.6), 0 1px 2px rgba(0, 0, 0, 0.1); }
 .auth-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gold-text); }
@@ -125,18 +138,18 @@ textarea { resize: none !important; }
 .auth-sub { font-size: 14px; color: var(--sub); margin: 0 0 18px; line-height: 1.5; }
 .auth-label { display: block; font-size: 13px; font-weight: 700; color: var(--sub); margin-bottom: 6px; }
 .auth-field { width: 100%; min-height: 46px; padding: 11px 13px; border: 1px solid var(--line-dark); border-radius: 10px; background: var(--card); color: var(--ink); font-size: 16px; margin-bottom: 14px; transition: border-color .15s, box-shadow .15s; }
-.auth-field:focus { border-color: var(--crimson); box-shadow: var(--focus); }
+.auth-field:focus { border-color: var(--brand); box-shadow: var(--focus); }
 textarea.auth-field { min-height: 76px; line-height: 1.5; }
 .auth-hint { font-size: 13px; color: var(--sub); line-height: 1.55; margin: -6px 0 14px; }
 .auth-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 46px; padding: 12px 16px; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; border: 1px solid transparent; transition: background .15s, transform .08s, box-shadow .15s, border-color .15s; }
 .auth-btn + .auth-btn { margin-top: 10px; }
-.auth-btn.is-primary { background: var(--crimson); color: var(--on-fill); box-shadow: 0 1px 3px rgba(var(--brand-rgb), 0.3); margin-top: 6px; }
-.auth-btn.is-primary:hover:not(:disabled) { background: var(--crimson-dark); }
+.auth-btn.is-primary { background: var(--brand-fill); color: var(--on-brand); box-shadow: 0 1px 3px rgba(var(--brand-rgb), 0.3); margin-top: 6px; }
+.auth-btn.is-primary:hover:not(:disabled) { background: var(--brand-fill-hover); }
 .auth-btn.is-quiet { background: var(--card); color: var(--ink); border-color: var(--line-dark); }
 .auth-btn.is-quiet:hover:not(:disabled) { background: var(--wash); border-color: var(--ink); }
 .auth-btn:active:not(:disabled) { transform: translateY(1px); }
 .auth-btn:disabled { opacity: .65; cursor: default; }
-.auth-link { background: none; border: 0; padding: 10px 0; min-height: 44px; color: var(--crimson-text); font-weight: 700; font-size: 14px; cursor: pointer; text-decoration: underline; }
+.auth-link { background: none; border: 0; padding: 10px 0; min-height: 44px; color: var(--brand-text); font-weight: 700; font-size: 14px; cursor: pointer; text-decoration: underline; }
 .auth-error { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--red-soft); color: var(--red-text); font-size: 14px; font-weight: 600; line-height: 1.5; margin: 4px 0 10px; }
 .auth-note { font-size: 13px; color: var(--sub); margin-top: 16px; line-height: 1.55; }
 .auth-message { font-size: 15px; line-height: 1.6; color: var(--ink); }
@@ -169,7 +182,7 @@ textarea.auth-field { min-height: 76px; line-height: 1.5; }
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: #FF9A91;/* --crimson-text*/
+  background-color: #7CCDF3;/* --brand-text*/
   transition: 0.4s;
   border-radius: 34px;
 }
@@ -189,7 +202,7 @@ textarea.auth-field { min-height: 76px; line-height: 1.5; }
 
 /* Change track color when checked */
 input:checked + .slider {
-  background-color: #A3241E; /* --crimson-dark: */
+  background-color: #4BBDEA; /* --brand-dark: */
 }
 
 /* Add a subtle focus ring for keyboard users */
