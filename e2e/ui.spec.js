@@ -23,7 +23,7 @@ const SCREENS = {
   'search window': async (page) => { await seed(page); await page.goto('/'); await page.getByText('Acme Bakery').first().waitFor(); await page.getByRole('button', { name: 'Search the library' }).locator('visible=true').first().click(); await page.getByPlaceholder(/Jump to a material/).waitFor(); },
   'users (people tab)': async (page) => { await signedInAs(page); await page.goto('/'); await page.locator('.yyc-doc').first().waitFor({ timeout: 15_000 }); await tabBtn(page, 'Users').click(); await page.getByRole('heading', { level: 1, name: 'Users' }).waitFor({ timeout: 15_000 }); },
   'users (requests tab)': async (page) => { await SCREENS['users (people tab)'](page); await page.getByRole('tab', { name: /^Requests/ }).click(); await page.getByText('No requests are waiting.').waitFor(); },
-  'not found': async (page) => { await page.goto('/no-such-page?stay'); await page.getByRole('heading', { level: 1, name: 'Page not found' }).waitFor(); },
+  'not found': async (page) => { await page.goto('/no-such-page?stay'); await page.getByRole('heading', { level: 1, name: /isn.t on our shelves/ }).waitFor(); },
 };
 
 /* Nothing may stick out sideways: not the page, and no visible element past the right edge of the window. */

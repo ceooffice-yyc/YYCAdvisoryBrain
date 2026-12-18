@@ -6,9 +6,9 @@ test('ERR-02 an unknown address shows the countdown, then lands on the first pag
   const problems = watch(page);
   const res = await page.goto('/old/link/that/is/gone');
   expect(res.status()).toBe(404); // still a real 404 for browsers and search engines
-  await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
-  await expect(page.locator('#num')).toContainText('Taking you back to the first page');
-  await expect(page.getByRole('button', { name: 'Stay on this page' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /isn.t on our shelves/ })).toBeVisible();
+  await expect(page.locator('#num')).toContainText('Walking you back to the first page');
+  await expect(page.getByRole('button', { name: 'Stay here' })).toBeVisible();
   const t0 = Date.now();
   await page.waitForURL((u) => u.pathname === '/', { timeout: 8000 });
   const took = Date.now() - t0;
@@ -18,21 +18,21 @@ test('ERR-02 an unknown address shows the countdown, then lands on the first pag
   expect(problems.filter((p) => !/404/.test(p))).toEqual([]);
 });
 
-test('ERR-02 "Stay on this page" stops the redirect, and says so', async ({ page }) => {
+test('ERR-02 "Stay here" stops the redirect, and says so', async ({ page }) => {
   await page.goto('/old/link/that/is/gone');
-  await page.getByRole('button', { name: 'Stay on this page' }).click();
-  await expect(page.locator('#num')).toContainText('Automatic redirect cancelled');
-  await expect(page.getByRole('button', { name: 'Stay on this page' })).toBeHidden();
+  await page.getByRole('button', { name: 'Stay here' }).click();
+  await expect(page.locator('#num')).toContainText('we will wait here');
+  await expect(page.getByRole('button', { name: 'Stay here' })).toBeHidden();
   await page.waitForTimeout(3600); // longer than the countdown
   expect(new URL(page.url()).pathname).toBe('/old/link/that/is/gone');
-  await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /isn.t on our shelves/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Go to YYC Advisory Brain' })).toBeFocused(); // focus moves to the way out
 });
 
 test('ERR-02 the Escape key also stops the redirect', async ({ page }) => {
   await page.goto('/old/link/that/is/gone');
   await page.keyboard.press('Escape');
-  await expect(page.locator('#num')).toContainText('Automatic redirect cancelled');
+  await expect(page.locator('#num')).toContainText('we will wait here');
   await page.waitForTimeout(3600);
   expect(new URL(page.url()).pathname).toBe('/old/link/that/is/gone');
 });
@@ -42,7 +42,7 @@ test('ERR-02 with ?stay in the address nothing redirects (used by tests, or to r
   await expect(page.locator('#num')).toContainText('Automatic redirect is off');
   await page.waitForTimeout(3600);
   expect(new URL(page.url()).pathname).toBe('/old/link/that/is/gone');
-  await expect(page.locator('#bar')).toBeHidden();
+  await expect(page.locator('#bar')).toHaveCount(0); // the progress bar is gone: only a quiet line of text
 });
 
 test('ERR-02 without JavaScript the browser still goes back to the first page after 3 seconds', async ({ browser, request }) => {
@@ -71,9 +71,22 @@ test('ERR-02 on a phone the page fits, the buttons are easy to tap, and nothing 
   const ctx = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   await page.goto('/old/link/that/is/gone?stay');
-  await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /isn.t on our shelves/ })).toBeVisible();
   const link = await page.getByRole('link', { name: 'Go to YYC Advisory Brain' }).boundingBox();
   expect(link.height).toBeGreaterThanOrEqual(44); expect(link.x).toBeGreaterThanOrEqual(0); expect(link.x + link.width).toBeLessThanOrEqual(320);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await ctx.close();
+});
+
+test('ERR-02 the leaning 0 book can be nudged: it says something, falls over now and then, and the redirect is left alone', async ({ page }) => {
+  await page.goto('/old/link/that/is/gone?stay');
+  const zero = page.getByRole('button', { name: 'Nudge the 0 book' });
+  await expect(zero).toBeVisible();
+  await zero.click();
+  await expect(page.locator('#bubble')).toHaveText('Oof!');
+  await expect(zero).toHaveClass(/bump/);
+  for (let i = 0; i < 2; i++) await zero.click();
+  await zero.click(); // the fourth press: it falls over
+  await expect(page.locator('#bubble')).toHaveText('Timber!');
+  await expect(zero).toHaveClass(/flop/);
 });
