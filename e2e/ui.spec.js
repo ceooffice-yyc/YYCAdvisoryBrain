@@ -208,6 +208,19 @@ test('UI-04 phone 375x667: the case study window fills the screen, tabs share th
   await ctx.close();
 });
 
+test('UI-04b desktop: in the case study window each lever tag sits on its own line above its text', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seed(page); await page.goto('/');
+  await page.getByText('Acme Bakery').first().click();
+  await expect(page.locator('.yyc-modal-sheet')).toBeVisible();
+  await page.locator('.yyc-seg-btn').filter({ hasText: 'Lever records' }).click();
+  const row = page.locator('.yyc-rec-row').first();
+  const geo = await row.evaluate((r) => { const p = r.querySelector('.yyc-rec-pill').getBoundingClientRect(); const m = r.querySelector('.yyc-rec-main').getBoundingClientRect(); return { pillBottom: p.bottom, mainTop: m.top, mainW: m.width, rowW: r.getBoundingClientRect().width, pillW: p.width }; });
+  expect(geo.mainTop).toBeGreaterThanOrEqual(geo.pillBottom);
+  expect(geo.mainW).toBeGreaterThan(geo.rowW * 0.9);
+  expect(geo.pillW).toBeLessThan(geo.rowW * 0.5); // the tag keeps its own width
+});
+
 test('UI-04 phone 375x667: the Edit page stacks each lever record (lever, section, strategy, actual impact) at full width', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();

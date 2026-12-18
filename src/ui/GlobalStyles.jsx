@@ -382,6 +382,11 @@ export function GlobalStyles() {
       .yyc-turn-under { display: none; margin-top: 4px; }
       .yyc-turn-side:hover, .yyc-turn-under:hover { background: ${P.wash}; border-color: ${P.ink}; color: ${P.ink}; }
       @media (max-width: 899px) { .yyc-turn-btn { min-height: 44px; min-width: 44px; } .yyc-turn-side { display: none; } .yyc-turn-under { display: inline-flex; width: 44px; height: 44px; } }
+      /* case study window: each lever tag on its own line, then the text, at every width */
+      .yyc-rec-stack { flex-wrap: wrap; row-gap: 8px; }
+      .yyc-rec-stack .yyc-rec-pill { order: 1; max-width: 100%; white-space: normal !important; }
+      .yyc-rec-stack .yyc-rec-actions { order: 2; margin-left: auto; }
+      .yyc-rec-stack .yyc-rec-main { order: 3; flex: 1 1 100% !important; }
       .yyc-msg-sep { width: 1px; height: 20px; background: ${P.lineDark}; margin: 0 4px; }
       .yyc-regen { border-color: transparent; background: transparent; }
       .yyc-regen:hover { background: ${P.wash}; border-color: transparent; }

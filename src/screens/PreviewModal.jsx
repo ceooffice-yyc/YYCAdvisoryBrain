@@ -83,7 +83,7 @@ export function PreviewModal({ t, lang, data, levers, onClose }) {
             docLevers.map((r, i) => (
               <div key={r.id || i} ref={hasTargetRecord && r.id === targetRecordId ? targetRef : null}
                 style={{ ...S.card, padding: "16px 18px", marginBottom: 10, ...(hasTargetRecord && r.id === targetRecordId ? { background: P.goldSoft, border: `1px solid ${P.gold}`, borderLeft: `3px solid ${P.gold}` } : null) }}>
-                <div className="yyc-rec-row" style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                <div className="yyc-rec-row yyc-rec-stack" style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
                   <span className="yyc-rec-pill" style={{ background: P.goldSoft, color: P.goldText, border: `1px solid rgba(184,134,11,0.4)`, fontSize: 11, fontWeight: 750, padding: "4px 11px", whiteSpace: "nowrap", borderRadius: 999 }}>
                     {leverTag(t, r)}
                   </span>
