@@ -1,0 +1,20 @@
+# Weekly check for newer packages and newer GitHub Actions. Each check opens one grouped pull request; CI runs on it, nothing changes until you merge.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      npm-updates:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions-updates:
+        patterns: ["*"]
