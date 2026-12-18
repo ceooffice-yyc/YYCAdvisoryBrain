@@ -1005,3 +1005,14 @@ for (const [w, h] of [[1280, 800], [375, 667]]) {
     await ctx.close();
   });
 }
+
+test('UI-01 the sign-in page has a brand panel with a bookshelf that settles, and no coloured stripe across the form', async ({ page }) => {
+  await showSignIn(page, { guest: false });
+  await page.goto('/');
+  await page.getByRole('heading', { level: 1, name: 'Sign in' }).waitFor();
+  await expect(page.locator('.auth-aside .auth-brand svg')).toBeVisible();
+  await expect(page.locator('.auth-aside')).toContainText('shelved and searchable');
+  expect(await page.locator('.auth-card').evaluate((el) => getComputedStyle(el, '::before').content)).toBe('none'); // the blue-to-gold stripe is gone
+  expect(await page.locator('.auth-shelf i').count()).toBeGreaterThan(5);
+  await expect.poll(() => page.locator('.auth-shelf i').last().evaluate((el) => getComputedStyle(el).opacity), { timeout: 5000 }).toBe('1'); // every book has slid into place
+});

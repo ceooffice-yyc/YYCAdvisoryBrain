@@ -10,18 +10,27 @@ import { BootScreen } from './ui/BootScreen.jsx'
 
 const EXPIRED = 'This link has expired or was already used. Ask an administrator for a new invite or a temporary password.'
 
-/* The frame every sign-in screen shares: brand, a real page title, then the content. */
+/* The frame every sign-in screen shares: on the left the brand and a bookshelf that fills once, on the right a real page title, then the content.
+   On a phone the left side shrinks to a slim header above the form. */
+const SPINES = [64, 88, 72, 98, 78, 92, 68, 96, 76, 84]
 function Shell({ title, sub, children, as: Tag = 'div', onSubmit }) {
   return (
     <main className="auth-page">
-      <Tag className="auth-card" onSubmit={onSubmit} noValidate={Tag === 'form' ? true : undefined}>
-        <div className="auth-brand">
-          <BrandMark size={48} />
-          <div>
-            <div className="auth-eyebrow">YYC Advisory Brain</div>
-            <h1 className="auth-title">{title}</h1>
+      <div className="auth-aside">
+        <div>
+          <div className="auth-brand">
+            <BrandMark size={44} />
+            <div className="auth-brandname">YYC Advisory Brain</div>
           </div>
+          <p className="auth-aside-title">Your firm’s knowledge, shelved and searchable.</p>
+          <p className="auth-aside-sub">Search past advisory work, open the lever records behind it, and ask the Brain in plain language.</p>
         </div>
+        <div className="auth-shelf" aria-hidden="true">
+          {SPINES.map((h, i) => <i key={i} style={{ '--n': i, '--h': h }} />)}
+        </div>
+      </div>
+      <Tag className="auth-card" onSubmit={onSubmit} noValidate={Tag === 'form' ? true : undefined}>
+        <h1 className="auth-title">{title}</h1>
         {sub && <p className="auth-sub">{sub}</p>}
         {children}
       </Tag>
