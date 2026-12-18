@@ -379,6 +379,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
                 {m.role === "ai" && (
                   <div className={`yyc-avatar is-ai ${m.refused ? "is-refused" : ""}`}><BrandMark size={32} /></div>
                 )}
+                {m.role === "user" && i === lastAsked && !busy && <button type="button" className="yyc-turn-side" title={t.editAsk} aria-label={t.editAsk} onClick={editLast}><Icon name="pencil" size={15} /></button>}
                 <div style={{ maxWidth: "82%", textAlign: m.role === "user" ? "right" : undefined }}>
                   {(m.role === "user" || m.refused || m.text) && (
                   <div className={`yyc-bubble ${m.role === "user" ? "is-user" : m.refused ? "is-refused" : "is-ai"}`}>
@@ -399,7 +400,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
                     </div>
                   )}
                   {m.role === "ai" && m.stopped && !m.refused && <div className="yyc-ans-note">{t.stoppedNote}</div>}
-                  {i === lastAsked && !busy && <button type="button" className="yyc-turn-icon" title={t.editAsk} aria-label={t.editAsk} onClick={editLast}><Icon name="pencil" size={15} /></button>}
+                  {i === lastAsked && !busy && <button type="button" className="yyc-turn-under" title={t.editAsk} aria-label={t.editAsk} onClick={editLast}><Icon name="pencil" size={15} /></button>}
                   {m.failed && i === msgs.length - 1 && !busy && lastAsked >= 0 && <button type="button" className="yyc-turn-btn" onClick={() => send("", { regenerate: true })}>{t.retryAsk}</button>}
                   {m.role === "ai" && m.thinking && <ThinkingSummary t={t} thinking={m.thinking} />}
                   {m.role === "ai" && m.web && <WebResearch web={m.web} t={t} busy={busy} onRerun={(c) => rerunWeb(i, c)} onFind={findSolutions} />}
@@ -409,13 +410,16 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
                         <CopyButton className="yyc-chip-btn" showLabel label="Copy answer" done="Answer copied with its sources"
                           getText={() => formatAnswer({ question: msgs[i - 1] && msgs[i - 1].role === "user" ? msgs[i - 1].text : "", answer: m.text, citations: m.citations, web: m.web, disclaimer: needsDisclaimer(m) ? t.aiDisclaimer : "", titleOf: (id) => (index.find((d) => d.id === id) || {}).title })} />
                       )}
-                      {i === msgs.length - 1 && !busy && lastAsked >= 0 && !m.refused && !m.greeting && !m.stopped && !m.failed && (
-                        <button type="button" className="yyc-tb-btn" title={t.regenerate} aria-label={t.regenerate} onClick={() => send("", { regenerate: true })}><Icon name="refresh" size={15} /></button>
-                      )}
                       {m.logId && (
                         <>
                           <button type="button" className={`yyc-tb-btn ${m.rating === 1 ? "is-on" : ""}`} aria-pressed={m.rating === 1} title={t.fbUp} aria-label={t.fbUp} onClick={() => rate(i, 1)}><Icon name="thumbUp" size={15} /></button>
                           <button type="button" className={`yyc-tb-btn ${m.rating === -1 ? "is-on is-down" : ""}`} aria-pressed={m.rating === -1} title={t.fbDown} aria-label={t.fbDown} onClick={() => rate(i, -1)}><Icon name="thumbDown" size={15} /></button>
+                        </>
+                      )}
+                      {i === msgs.length - 1 && !busy && lastAsked >= 0 && !m.refused && !m.greeting && !m.stopped && !m.failed && (
+                        <>
+                          <span className="yyc-msg-sep" aria-hidden="true" />
+                          <button type="button" className="yyc-chip-btn yyc-regen" title={t.regenerate} aria-label={t.regenerate} onClick={() => send("", { regenerate: true })}><Icon name="refresh" size={15} /><span className="yyc-regen-label">{t.regenerateShort}</span></button>
                         </>
                       )}
                       {sourceCounts(m, t).any && (

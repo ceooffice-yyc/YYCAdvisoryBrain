@@ -377,9 +377,15 @@ export function GlobalStyles() {
       .yyc-think-detail { margin-top: 2px; line-height: 1.5; overflow-wrap: anywhere; }
       .yyc-turn-btn { margin-top: 4px; min-height: 28px; padding: 2px 8px; border: 0; border-radius: 8px; background: none; color: ${P.sub}; font-family: inherit; font-size: 12px; font-weight: 600; text-decoration: underline; cursor: pointer; }
       .yyc-turn-btn:hover { color: ${P.brandText}; }
-      .yyc-turn-icon { margin-top: 4px; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: ${P.sub}; cursor: pointer; }
-      .yyc-turn-icon:hover { background: ${P.wash}; color: ${P.brandText}; }
-      @media (max-width: 899px) { .yyc-turn-btn { min-height: 44px; min-width: 44px; } .yyc-turn-icon { width: 44px; height: 44px; } }
+      .yyc-turn-side, .yyc-turn-under { align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1px solid ${P.lineDark}; background: ${P.card}; color: ${P.sub}; cursor: pointer; flex-shrink: 0; }
+      .yyc-turn-side { display: inline-flex; align-self: center; }
+      .yyc-turn-under { display: none; margin-top: 4px; }
+      .yyc-turn-side:hover, .yyc-turn-under:hover { background: ${P.wash}; border-color: ${P.ink}; color: ${P.ink}; }
+      @media (max-width: 899px) { .yyc-turn-btn { min-height: 44px; min-width: 44px; } .yyc-turn-side { display: none; } .yyc-turn-under { display: inline-flex; width: 44px; height: 44px; } }
+      .yyc-msg-sep { width: 1px; height: 20px; background: ${P.lineDark}; margin: 0 4px; }
+      .yyc-regen { border-color: transparent; background: transparent; }
+      .yyc-regen:hover { background: ${P.wash}; border-color: transparent; }
+      @media (max-width: 640px) { .yyc-msg-sep, .yyc-regen-label { display: none; } .yyc-msg-actions .yyc-chip-btn.yyc-regen { width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: 50%; border-color: ${P.lineDark}; background: ${P.card}; } }
       .yyc-stop-icon { width: 14px; height: 14px; border-radius: 3px; background: currentColor; }
       .yyc-draft-row { scroll-margin-bottom: calc(140px + env(safe-area-inset-bottom)); } /* clear of the phone menu and "Stop" when the page follows the words */
       /* on a phone the page scrolls as the answer grows, so "Stop" floats above the bottom menu to stay within reach */
