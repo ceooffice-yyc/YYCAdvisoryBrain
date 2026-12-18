@@ -185,6 +185,20 @@ textarea.auth-field { min-height: 76px; line-height: 1.5; }
 .auth-note { font-size: 13px; color: var(--sub); margin-top: 16px; line-height: 1.55; }
 .auth-message { font-size: 15px; line-height: 1.6; color: var(--ink); }
 
+/* The busy mark inside a button: a small open book, one page turning (the turning page is the brightest part so the movement reads). It follows the button's text colour and size, and only appears if the wait lasts over a quarter of a second, so quick saves never flash it. */
+.yyc-busymark { position: relative; flex: none; display: inline-block; width: 1.9em; height: 1.4em; perspective: 4em; opacity: 0; animation: yycBusyIn .2s ease both .25s; vertical-align: middle; }
+.yyc-busymark i { position: absolute; bottom: .16em; width: .88em; height: 1.02em; background: currentColor; }
+.yyc-busymark .l { left: .03em; border-radius: .14em 0 0 .1em; opacity: .38; }
+.yyc-busymark .r { right: .03em; border-radius: 0 .14em .1em 0; opacity: .38; }
+.yyc-busymark .f { left: 50%; border-radius: 0 .14em .1em 0; transform-origin: left center; animation: yycBusyFlip .9s ease-in-out infinite; }
+.yyc-busymark b { position: absolute; left: 0; right: 0; bottom: 0; height: .16em; border-radius: .1em; background: currentColor; }
+[aria-busy="true"] { cursor: progress; }
+.auth-btn { gap: 9px; }
+.auth-btn[aria-busy="true"]:disabled, .yyc-btn-primary[aria-busy="true"]:disabled { opacity: .92; } /* a working button stays clearly visible (a plain disabled one is faded) */
+@keyframes yycBusyIn { to { opacity: 1; } }
+@keyframes yycBusyFlip { 0% { transform: rotateY(0); opacity: 1; } 62% { transform: rotateY(-178deg); opacity: 1; } 100% { transform: rotateY(-178deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .yyc-busymark .f { animation: none; transform: rotateY(-60deg); } }
+
 /* The first screen, before the app has loaded (index.html) and while it checks who is signed in (src/main.jsx) */
 .boot { min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; color: var(--sub); font-weight: 600; text-align: center; }
 

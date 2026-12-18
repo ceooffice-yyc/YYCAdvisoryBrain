@@ -1,6 +1,7 @@
 // The "manage lever categories" window.
 // Split out of src/App.jsx (PERF-02): the code is unchanged, only moved.
 import { useEffect, useState } from "react";
+import { BusyMark } from "../ui/BusyMark.jsx";
 import { P, S } from "../theme.js";
 import { T } from "../i18n.js";
 import { BUILTIN_LEVER_DEFAULTS, OTHER_CATS, OTHER_CAT_DEFAULT_DEFS, splitHeadings } from "../lib/levers.js";
@@ -239,7 +240,7 @@ export function LeverManagerModal({ t, config, setConfig, setConfirm, setAdminLo
             <MgrField label="Definition and classification guidance"><textarea className="yyc-input yyc-edit-record-textarea" rows={3} value={customDraft.description} onChange={(e) => setCustomDraft((d) => ({ ...d, description: e.target.value }))} /></MgrField>
             <MgrField label="Example strategy" hint="The AI checks that the category is clear and distinct. If it flags a concern you can review the reason and save anyway."><textarea className="yyc-input yyc-edit-record-textarea" rows={2} value={customDraft.example} onChange={(e) => setCustomDraft((d) => ({ ...d, example: e.target.value }))} /></MgrField>
             <MgrField label="Extra heading words (comma separated)" hint="A document heading that starts with one of these words (or is this lever's own name) is filed under this lever."><input className="yyc-input" value={customDraft.headings || ""} onChange={(e) => setCustomDraft((d) => ({ ...d, headings: e.target.value }))} placeholder="e.g. Loyalty, Retention" /></MgrField>
-            <MgrFooter><button className="yyc-btn-primary" onClick={() => validateAndSaveLever(customDraft)} disabled={busy}>{busy ? "Checking with AI…" : "Validate and save changes"}</button></MgrFooter>
+            <MgrFooter><button className="yyc-btn-primary" onClick={() => validateAndSaveLever(customDraft)} disabled={busy} aria-busy={busy || undefined}>{busy && <BusyMark />}{busy ? "Checking with AI…" : "Validate and save changes"}</button></MgrFooter>
           </>)}
         </>)}
 
@@ -253,7 +254,7 @@ export function LeverManagerModal({ t, config, setConfig, setConfirm, setAdminLo
             <MgrField label="Definition and classification guidance"><textarea className="yyc-input yyc-edit-record-textarea" rows={3} value={newLever.description} onChange={(e) => setNewLever((d) => ({ ...d, description: e.target.value }))} placeholder="Describe which strategies belong in this category." /></MgrField>
             <MgrField label="Example strategy" hint="The AI checks that the category is clear and distinct. If it flags a concern you can review the reason and save anyway."><textarea className="yyc-input yyc-edit-record-textarea" rows={2} value={newLever.example} onChange={(e) => setNewLever((d) => ({ ...d, example: e.target.value }))} placeholder="Give the AI a concrete example." /></MgrField>
             <MgrField label="Extra heading words (comma separated)" hint="A document heading that starts with one of these words (or is this lever's own name) is filed under this lever."><input className="yyc-input" value={newLever.headings || ""} onChange={(e) => setNewLever((d) => ({ ...d, headings: e.target.value }))} placeholder="e.g. Loyalty, Retention" /></MgrField>
-            <MgrFooter><button className="yyc-btn-primary" onClick={() => validateAndSaveLever(newLever)} disabled={busy}>{busy ? "Checking with AI…" : "Validate and create"}</button></MgrFooter>
+            <MgrFooter><button className="yyc-btn-primary" onClick={() => validateAndSaveLever(newLever)} disabled={busy} aria-busy={busy || undefined}>{busy && <BusyMark />}{busy ? "Checking with AI…" : "Validate and create"}</button></MgrFooter>
           </>) : (<>
             <MgrField label="Name"><input className="yyc-input" value={newSub.name} onChange={(e) => setNewSub((d) => ({ ...d, name: e.target.value }))} placeholder="e.g. Technology & Systems" /></MgrField>
             <MgrField label="Definition the AI uses" hint="Strategies that fit no lever are filed under Others, then into one of its sub-categories; this tells the AI what belongs here."><textarea className="yyc-input yyc-edit-record-textarea" rows={3} value={newSub.description} onChange={(e) => setNewSub((d) => ({ ...d, description: e.target.value }))} placeholder="Describe which strategies belong in this sub-category." /></MgrField>

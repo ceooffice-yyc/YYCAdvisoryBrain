@@ -1,6 +1,7 @@
 // The Knowledge Base screen: browsing, and for admins adding, extracting, reviewing and editing documents.
 // Split out of src/App.jsx (PERF-02): the code is unchanged, only moved.
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { BusyMark } from "../ui/BusyMark.jsx";
 import { addLever, hasClaimText, removeLever, splitClaim, undoRemoveLever } from "../claim.js";
 import { isTicked, itemFlags, saveMany, summarizeTicked } from "../bulkSave.js";
 import { planSplit } from "../compilationSplit.js";
@@ -147,7 +148,7 @@ function ImportPreviewModal({ t, plan, busy, onCancel, onConfirm }) {
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             <button className="yyc-btn-secondary" onClick={onCancel} disabled={busy}>Cancel</button>
-            <button className="yyc-btn-primary" disabled={busy || (!nDocs && !nCfg)} onClick={() => onConfirm({ docIds: selDocs, cfgKeys: selCfg })}>{busy ? "Importing…" : "Import selected"}</button>
+            <button className="yyc-btn-primary" disabled={busy || (!nDocs && !nCfg)} aria-busy={busy || undefined} onClick={() => onConfirm({ docIds: selDocs, cfgKeys: selCfg })}>{busy && <BusyMark />}{busy ? "Importing…" : "Import selected"}</button>
           </div>
         </div>
       </div>
@@ -953,7 +954,7 @@ export function KnowledgePanel({
                     <div className="yyc-trash-title">{d.title || "Untitled"}</div>
                     <div className="yyc-trash-meta">{[t.docTypes[d.doc_type] || d.doc_type, d.industry].filter(Boolean).join(" · ")}{d.industry || d.doc_type ? " · " : ""}Deleted {when(d.deleted_at)}{by(d)}</div>
                   </div>
-                  <button className="yyc-btn-primary yyc-trash-btn" disabled={restoringId === d.id} onClick={() => restoreOne("doc", d.id)} aria-label={`Restore the material: ${d.title || "Untitled"}`}><Icon name="undo" size={14} /> {restoringId === d.id ? "Restoring…" : "Restore"}</button>
+                  <button className="yyc-btn-primary yyc-trash-btn" disabled={restoringId === d.id} aria-busy={restoringId === d.id || undefined} onClick={() => restoreOne("doc", d.id)} aria-label={`Restore the material: ${d.title || "Untitled"}`}>{restoringId === d.id ? <BusyMark /> : <Icon name="undo" size={14} />} {restoringId === d.id ? "Restoring…" : "Restore"}</button>
                 </div>
               ))}
             </div>
@@ -970,7 +971,7 @@ export function KnowledgePanel({
                     <div className="yyc-trash-meta">{t.levers[r.lever] || r.lever} · from {r.doc_title || "a material"} · Deleted {when(r.deleted_at)}{by(r)}</div>
                     {r.docDeleted && <div className="yyc-trash-note">Its material is deleted too. Restore the material first.</div>}
                   </div>
-                  <button className="yyc-btn-primary yyc-trash-btn" disabled={restoringId === r.id || r.docDeleted} onClick={() => restoreOne("record", r.id)} aria-label={`Restore the strategy: ${r.claim || "empty strategy"}`}><Icon name="undo" size={14} /> {restoringId === r.id ? "Restoring…" : "Restore"}</button>
+                  <button className="yyc-btn-primary yyc-trash-btn" disabled={restoringId === r.id || r.docDeleted} aria-busy={restoringId === r.id || undefined} onClick={() => restoreOne("record", r.id)} aria-label={`Restore the strategy: ${r.claim || "empty strategy"}`}>{restoringId === r.id ? <BusyMark /> : <Icon name="undo" size={14} />} {restoringId === r.id ? "Restoring…" : "Restore"}</button>
                 </div>
               ))}
             </div>
@@ -1098,7 +1099,7 @@ export function KnowledgePanel({
         {errMsg && <div style={{ color: P.redText, fontSize: 13, marginTop: 12, fontWeight: 600 }}>{errMsg}</div>}
 
         <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
-          <button className="yyc-btn-primary" onClick={askSaveEdit} disabled={busy}>{busy ? "…" : t.saveChanges}</button>
+          <button className="yyc-btn-primary" onClick={askSaveEdit} disabled={busy} aria-busy={busy || undefined}>{busy && <BusyMark />}{busy ? "Saving…" : t.saveChanges}</button>
           <button className="yyc-btn-secondary" onClick={askLeaveEdit}>{t.cancel}</button>
         </div>
       </div>
@@ -1273,7 +1274,7 @@ export function KnowledgePanel({
         {errMsg && <div style={{ color: P.redText, fontSize: 13, marginTop: 12, fontWeight: 600 }}>{errMsg}</div>}
 
         <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
-          <button className="yyc-btn-primary" onClick={askSaveReview} disabled={busy}>{busy ? "…" : t.saveDoc}</button>
+          <button className="yyc-btn-primary" onClick={askSaveReview} disabled={busy} aria-busy={busy || undefined}>{busy && <BusyMark />}{busy ? "Saving…" : t.saveDoc}</button>
           <button className="yyc-btn-secondary" onClick={askLeaveReview} disabled={busy}>{t.discard}</button>
         </div>
       </div>
@@ -1471,8 +1472,8 @@ export function KnowledgePanel({
               <div>{t.splitBody.replace(/\{n\}/g, String(splitOffer.cards.length))}</div>
               <div style={{ marginTop: 6, color: P.sub, fontSize: 12.5 }}>{splitOffer.cards.slice(0, 6).map((c) => c.title).join(" · ")}{splitOffer.cards.length > 6 ? ` · … +${splitOffer.cards.length - 6}` : ""}</div>
               <div style={{ display: "flex", gap: 10, marginTop: 12, flexWrap: "wrap", alignItems: "center" }}>
-                <button className="yyc-btn-primary" onClick={acceptSplit} disabled={busy}>
-                  {busy ? t.splitWorking : t.splitDo.replace("{n}", String(splitOffer.cards.length))}
+                <button className="yyc-btn-primary" onClick={acceptSplit} disabled={busy} aria-busy={busy || undefined}>
+                  {busy && <BusyMark />}{busy ? t.splitWorking : t.splitDo.replace("{n}", String(splitOffer.cards.length))}
                 </button>
                 <button className="yyc-btn-secondary" onClick={keepWhole} disabled={busy}>{t.splitKeep}</button>
               </div>
@@ -1487,10 +1488,10 @@ export function KnowledgePanel({
           </label>
 
           <div style={{ display: "flex", gap: 12, marginTop: 14, alignItems: "center", flexWrap: "wrap" }}>
-            <button className="yyc-btn-primary" onClick={runExtract} disabled={busy || !text.trim()}>
+            <button className="yyc-btn-primary" onClick={runExtract} disabled={busy || !text.trim()} aria-busy={busy || undefined}>
               {busy ? (
                 <>
-                  <span className="yyc-spin" style={{ width: 13, height: 13, borderRadius: "50%", border: "2px solid rgba(255,255,255,.35)", borderTopColor: "#fff", display: "inline-block" }} />
+                  <BusyMark />
                   {t.extract}
                 </>
               ) : (<><Icon name="spark" size={14} /> {t.extract}</>)}
@@ -1812,7 +1813,7 @@ export function KnowledgePanel({
             {errMsg && <div style={{ color: P.redText, fontSize: 12.5, marginTop: 12 }}>{errMsg}</div>}
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 24, paddingTop: 16, borderTop: `1px solid ${P.line}` }}>
               <button className="yyc-btn-secondary" onClick={() => setEditLeverRecord(null)} disabled={busy}>{t.cancel}</button>
-              <button className="yyc-btn-primary" onClick={saveLeverRecord} disabled={busy}>{busy ? "Saving…" : t.saveChanges}</button>
+              <button className="yyc-btn-primary" onClick={saveLeverRecord} disabled={busy} aria-busy={busy || undefined}>{busy && <BusyMark />}{busy ? "Saving…" : t.saveChanges}</button>
             </div>
           </div>
         </div>

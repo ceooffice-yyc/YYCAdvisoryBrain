@@ -1,6 +1,7 @@
 // The signed-in person's profile: full name (they can change it), email, change password, log out.
 // Split out of src/App.jsx (PERF-02): the code is unchanged, only moved.
 import { useEffect, useState } from "react";
+import { BusyMark } from "./BusyMark.jsx";
 import { P } from "../theme.js";
 import { Icon } from "./Icon.jsx";
 import { NameForm } from "./NameForm.jsx";
@@ -64,8 +65,8 @@ export function ProfileModal({ user, onClose, onChanged }) {
             <button className="yyc-btn-secondary" style={{ justifyContent: "center", ...lock }} disabled={busy} onClick={() => { setDone(false); setNameDone(false); setErr(""); setView("password"); }}>
               <Icon name="lock" size={14} /> Change password
             </button>
-            <button className="yyc-btn-logout" style={{ justifyContent: "center", ...lock }} disabled={busy} onClick={logout}>
-              <Icon name="arrowRight" size={14} /> {busy ? "Logging out…" : "Log out"}
+            <button className="yyc-btn-logout" style={{ justifyContent: "center", ...lock }} disabled={busy} aria-busy={busy || undefined} onClick={logout}>
+              {busy ? <BusyMark /> : <Icon name="arrowRight" size={14} />} {busy ? "Logging out…" : "Log out"}
             </button>
           </div>
         ) : (
@@ -80,7 +81,7 @@ export function ProfileModal({ user, onClose, onChanged }) {
             {err && <div role="alert" style={{ color: P.redText, fontSize: 13, fontWeight: 600, marginTop: 10, lineHeight: 1.5 }}>{err}</div>}
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 16 }}>
               <button type="button" className="yyc-btn-secondary" style={lock} disabled={busy} onClick={() => { setErr(""); setView("main"); }}>Cancel</button>
-              <button type="submit" className="yyc-btn-primary" style={lock} disabled={busy}>{busy ? "Saving…" : "Save new password"}</button>
+              <button type="submit" className="yyc-btn-primary" style={lock} disabled={busy} aria-busy={busy || undefined}>{busy && <BusyMark />}{busy ? "Saving…" : "Save new password"}</button>
             </div>
           </form>
         )}

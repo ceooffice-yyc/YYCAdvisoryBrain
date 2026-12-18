@@ -1,6 +1,7 @@
 // "Create account" pop-up (Users screen). The pop-up is the confirmation: pressing its button creates the account (or sends the invite) at once.
 // An error is shown as a toast by the screen and the pop-up stays open, so the email can be corrected.
 import { useEffect, useState } from "react";
+import { BusyMark } from "../ui/BusyMark.jsx";
 
 export function CreateAccountModal({ emailInvites, onSubmit, onClose }) {
   const [email, setEmail] = useState("");
@@ -68,7 +69,7 @@ export function CreateAccountModal({ emailInvites, onSubmit, onClose }) {
 
         <div className="yyc-create-actions">
           <button type="button" className="yyc-btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="submit" className="yyc-btn-primary" disabled={busy || !email.trim()}>{busy ? "Working…" : invite ? "Send invite" : "Create account"}</button>
+          <button type="submit" className="yyc-btn-primary" disabled={busy || !email.trim()} aria-busy={busy || undefined}>{busy && <BusyMark />}{busy ? "Working…" : invite ? "Send invite" : "Create account"}</button>
         </div>
         </form>
       </div>

@@ -1,6 +1,7 @@
 // Editing a person's full name. One form, used in two places: the "Edit name" dialog an admin opens for someone in Users, and the "Edit name" step inside your own profile.
 // The caller does the saving (onSave returns a promise); this only checks what was typed and shows why a save failed.
 import { useEffect, useId, useState } from "react";
+import { BusyMark } from "./BusyMark.jsx";
 import { P } from "../theme.js";
 import { Icon } from "./Icon.jsx";
 
@@ -34,7 +35,7 @@ export function NameForm({ value = "", label = "Full name", hint = "", saveLabel
       {err && <div role="alert" style={{ color: P.redText, fontSize: 13, fontWeight: 600, marginTop: 10, lineHeight: 1.5 }}>{err}</div>}
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 16 }}>
         <button type="button" className="yyc-btn-secondary" disabled={busy} onClick={onCancel}>Cancel</button>
-        <button type="submit" className="yyc-btn-primary" disabled={busy}>{busy ? "Saving…" : saveLabel}</button>
+        <button type="submit" className="yyc-btn-primary" disabled={busy} aria-busy={busy || undefined}>{busy && <BusyMark />}{busy ? "Saving…" : saveLabel}</button>
       </div>
     </form>
   );

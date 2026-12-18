@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState } from 'react'
+import { BusyMark } from './ui/BusyMark.jsx'
 import App from './App.jsx'
 import { BrandMark } from './ui/BrandMark.jsx'
 import { BootScreen } from './ui/BootScreen.jsx'
@@ -42,7 +43,7 @@ function Field({ label, hint, textarea = false, ...props }) {
 }
 
 const ErrorNote = ({ children }) => (children ? <div className="auth-error" role="alert"><span aria-hidden="true">!</span><span>{children}</span></div> : null)
-const Primary = ({ busy, children, ...props }) => <button type="submit" className="auth-btn is-primary" disabled={busy} aria-busy={busy || undefined} {...props}>{children}</button>
+const Primary = ({ busy, children, ...props }) => <button type="submit" className="auth-btn is-primary" disabled={busy} aria-busy={busy || undefined} {...props}>{busy && <BusyMark />}{children}</button>
 const Quiet = ({ children, ...props }) => <button type="button" className="auth-btn is-quiet" {...props}>{children}</button>
 
 function Login({ onDone, onGuest, notice, emailInvites }) {

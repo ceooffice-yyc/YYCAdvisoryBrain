@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { execFileSync } from 'node:child_process';
-import { seed, watch } from './helpers.js';
+import { seed, watch, showSignIn } from './helpers.js';
 
 const slow = (ms) => async (route) => { await new Promise((r) => setTimeout(r, ms)); await route.continue(); };
 
@@ -91,4 +91,20 @@ test('PERF-05 each screen shows a placeholder shaped like itself', async ({ page
   await expect(page.getByRole('status', { name: 'Loading' }).first()).toBeVisible();
   expect(await page.getByRole('status', { name: 'Loading' }).first().locator('.yyc-doc').count()).toBe(0); // not the Knowledge Base card grid
   expect(chatCards).toBeGreaterThan(0);
+});
+
+test('PERF-05 a button that is working shows the turning book, keeps its words and is marked busy', async ({ page }) => {
+  await showSignIn(page, { guest: false });
+  await page.route('**/auth/v1/token**', async (route) => { await new Promise((r) => setTimeout(r, 2500)); await route.fulfill({ status: 400, json: { error: 'invalid_grant', error_description: 'Invalid login credentials' } }); });
+  await page.goto('/');
+  await page.getByLabel('Email').fill('person@yycadvisors.com');
+  await page.getByLabel('Password').fill('a-long-test-password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  const btn = page.getByRole('button', { name: 'Signing in…' }); // the words stay, the book is decorative
+  await expect(btn).toHaveAttribute('aria-busy', 'true');
+  await expect(btn).toBeDisabled();
+  await expect(btn.locator('.yyc-busymark')).toHaveCSS('opacity', '1'); // it appears only after a quarter of a second, so quick actions never flash it
+  await page.screenshot({ path: process.env.BUSY_SHOT || 'e2e/.results/busy.png' });
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.yyc-busymark')).toHaveCount(0);
 });
