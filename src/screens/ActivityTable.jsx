@@ -4,6 +4,7 @@
 import { useMemo, useState } from "react";
 import { P } from "../theme.js";
 import { Icon } from "../ui/Icon.jsx";
+import { Avatar } from "../ui/Avatar.jsx";
 import { timeAgo } from "../timeAgo.js";
 
 const ACTION_LABEL = {
@@ -55,7 +56,6 @@ const DEFAULT_PRESET = "90";
 const PAGE_SIZES = [10, 25, 50, 100];
 const SORTS = [["at:desc", "Newest first"], ["at:asc", "Oldest first"], ["admin:asc", "Person A to Z"], ["action:asc", "Action A to Z"]];
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
-const hue = (s) => `av${[...String(s || "?")].reduce((a, c) => a + c.charCodeAt(0), 0) % 4}`; // the same colours as the People avatars
 const keepText = (days) => (days % 365 === 0 ? plural(days / 365, "year", "years") : plural(days, "day", "days"));
 
 export function ActivityTable({ events, retentionDays }) {
@@ -170,7 +170,7 @@ export function ActivityTable({ events, retentionDays }) {
                   <tr key={r.e.id}>
                     <td data-label="Person" className="yyc-audit-c-who" title={r.e.actor || ""}>
                       <div className="yyc-audit-person">
-                        <span className={`yyc-ppl-avatar ${hue(r.e.actor || r.admin)}`} aria-hidden="true">{(r.admin || "?")[0].toUpperCase()}</span>
+                        <Avatar name={r.e.actorName || (r.e.actor ? "" : r.admin)} email={r.e.actor} size={38} />
                         <div className="yyc-audit-who">{r.admin}{r.e.actorName && r.e.actor ? <small>{r.e.actor}</small> : null}</div>
                       </div>
                     </td>

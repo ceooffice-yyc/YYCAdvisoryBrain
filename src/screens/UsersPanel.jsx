@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { P, S } from "../theme.js";
 import { SkeletonPage } from "../ui/Skeleton.jsx";
 import { Icon } from "../ui/Icon.jsx";
+import { Avatar } from "../ui/Avatar.jsx";
 import { ActivityTable } from "./ActivityTable.jsx";
 import { CreateAccountModal } from "./CreateAccountModal.jsx";
 import { NameModal } from "../ui/NameForm.jsx";
@@ -326,7 +327,7 @@ export function UsersPanel({ flash, setConfirm }) {
               {shownPeople.map((u, i) => (
                 <div key={u.id} className="yyc-ppl-row">
                   <div className="yyc-ppl-who">
-                    <span className={`yyc-ppl-avatar av${[...(u.email || "?")].reduce((a, c) => a + c.charCodeAt(0), 0) % 4}`} aria-hidden="true">{(u.name || u.email || "?")[0].toUpperCase()}</span>
+                    <Avatar name={u.name} email={u.email} size={38} />
                     <div style={{ fontSize: 14, fontWeight: 650, lineHeight: 1.3, overflowWrap: "anywhere", minWidth: 0 }}><span>{u.name || u.email}</span>{u.id === meId ? <span style={{ fontWeight: 500, color: P.sub }}> (you)</span> : null}{u.name ? <span className="yyc-ppl-email">{u.email}</span> : null}</div>
                   </div>
                   <div className="yyc-ppl-c-role">{roleControl(u)}</div>

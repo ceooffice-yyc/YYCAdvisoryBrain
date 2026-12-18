@@ -10,6 +10,7 @@ import { createReveal } from "../lib/reveal.js";
 import { abortable } from "../lib/abortable.js";
 import { DraftAnswer } from "./DraftAnswer.jsx";
 import { BrandMark } from "../ui/BrandMark.jsx";
+import { Avatar } from "../ui/Avatar.jsx";
 import { createDraftStore } from "../lib/draftStore.js";
 import { askAI, describeAskError } from "../lib/ai.js";
 import { P } from "../theme.js";
@@ -54,6 +55,7 @@ const carriedCompany = (msgs) => {
 const needsDisclaimer = (m) => m.role === "ai" && !m.greeting && ((!m.refused && !!m.text) || webWorked(m));
 
 export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }) {
+  const me = window.storage?.remote ? window.storage.user : null; // who is signed in: their avatar sits beside their questions
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState({ step: null, found: null }); // what the server is doing right now
@@ -441,7 +443,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
                     </div>
                   )}
                 </div>
-                {m.role === "user" && <div className="yyc-avatar is-user"><Icon name="user" size={13} /></div>}
+                {m.role === "user" && <Avatar name={me && me.name} email={me && me.email} size={32} />}
               </div>
             ))
           )}

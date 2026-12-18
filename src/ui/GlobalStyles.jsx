@@ -1,6 +1,7 @@
 // The stylesheet for the whole app.
 // Split out of src/App.jsx (PERF-02): the code is unchanged, only moved.
 import { P, S, btnG, btnP } from "../theme.js";
+import { AVATAR_TONES } from "../lib/initials.js";
 
 export function GlobalStyles() {
   return (
@@ -488,9 +489,11 @@ export function GlobalStyles() {
       .yyc-ppl-foot { padding: 10px 18px; border-top: 1px solid ${P.line}; color: ${P.sub}; font-size: 12.5px; }
       .yyc-ppl-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
       .yyc-ppl-email { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 500; color: ${P.sub}; overflow-wrap: anywhere; }
-      .yyc-ppl-avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 750; flex: none; }
-      .yyc-ppl-avatar.av0 { background: ${P.brandSoft}; color: ${P.brandText}; } .yyc-ppl-avatar.av1 { background: ${P.blueSoft}; color: ${P.blueText}; }
-      .yyc-ppl-avatar.av2 { background: ${P.greenSoft}; color: ${P.greenText}; } .yyc-ppl-avatar.av3 { background: ${P.blueSoft}; color: ${P.blueText}; }
+      /* a person's avatar (src/ui/Avatar.jsx): two initials, Inter 600 at 40% of the circle, on one of six colours picked from the email */
+      .yyc-av { width: var(--s, 30px); height: var(--s, 30px); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; color: #fff; font-family: inherit; font-weight: 600; letter-spacing: .02em; line-height: 1; font-size: calc(var(--s, 30px) * .4); user-select: none; }
+      .yyc-av.is-cjk { font-family: Inter, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; letter-spacing: 0; font-size: calc(var(--s, 30px) * .46); }
+      .yyc-av.is-cjk2 { font-size: calc(var(--s, 30px) * .34); }
+      ${AVATAR_TONES.map((c, i) => `.yyc-tone-${i} { background: ${c}; }`).join(" ")}
       .yyc-ppl-seen { font-size: 12.5px; color: ${P.sub}; } .yyc-ppl-seen.is-never { color: ${P.faint}; font-style: italic; }
       .yyc-ppl-c-role, .yyc-ppl-c-status { display: flex; }
       /* Status: a read-only tag. It fills its fixed cell; a long text wraps onto a second line INSIDE it (the tag grows taller, never wider) */

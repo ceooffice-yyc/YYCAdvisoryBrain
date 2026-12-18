@@ -74,3 +74,29 @@ test('NAME-E5 Log out is a light red button with dark red text', async ({ page }
   expect(await out.evaluate((b) => getComputedStyle(b).backgroundColor)).toBe('rgb(253, 236, 236)');
   expect(await out.evaluate((b) => getComputedStyle(b).color)).toBe('rgb(179, 38, 30)');
 });
+
+/* The avatar: two initials in Inter 600 on a calm colour from the email; the person icon when nothing says who it is. */
+test('NAME-A1 the avatar shows two initials in the sidebar and the profile, in a medium weight, and is hidden from screen readers', async ({ page }) => {
+  const { dlg } = await openProfile(page, { email: 'mei.ling@yyc-example.test', name: 'Mei Ling Tan' });
+  const av = dlg.locator('.yyc-av');
+  await expect(av).toHaveText('MT');
+  await expect(av).toHaveAttribute('aria-hidden', 'true');
+  expect(await av.evaluate((e) => getComputedStyle(e).fontWeight)).toBe('600');
+  expect(await av.evaluate((e) => e.getBoundingClientRect().width)).toBe(44);
+  await page.keyboard.press('Escape');
+  const side = page.locator('.yyc-profile-btn:visible .yyc-av').first();
+  await expect(side).toHaveText('MT');
+  expect(await side.evaluate((e) => e.getBoundingClientRect().width)).toBe(30);
+});
+
+test('NAME-A2 a Chinese name shows the given name (the last two characters)', async ({ page }) => {
+  const { dlg } = await openProfile(page, { email: 'mei.ling@yyc-example.test', name: '陈美玲' });
+  await expect(dlg.locator('.yyc-av')).toHaveText('美玲');
+});
+
+test('NAME-A3 with no name and a one-part email the avatar is the person icon, not a lone letter', async ({ page }) => {
+  const { dlg } = await openProfile(page, { email: 'owner@yyc-example.test' });
+  const av = dlg.locator('.yyc-av');
+  await expect(av).toHaveText('');
+  await expect(av.locator('svg')).toBeVisible();
+});

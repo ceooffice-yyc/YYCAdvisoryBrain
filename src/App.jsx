@@ -6,6 +6,7 @@ import { P, fontStack } from "./theme.js";
 import { Icon } from "./ui/Icon.jsx";
 import { GlobalStyles } from "./ui/GlobalStyles.jsx";
 import { BrandMark } from "./ui/BrandMark.jsx";
+import { Avatar } from "./ui/Avatar.jsx";
 import { CopyFallback } from "./ui/CopyFallback.jsx";
 import { DocLoading } from "./ui/DocLoading.jsx";
 import { closeDoc, navigate, useRoute } from "./lib/route.js";
@@ -189,7 +190,6 @@ export default function App() {
   };
   const exitBlocked = isAdmin && (adminLocked || confirm !== null || !!route.doc);
   const profileBlocked = exitBlocked || kbWorking || confirm !== null; // nothing in progress may be disturbed by opening the profile, changing the password or logging out
-  const profileInitial = ((signedUser && (signedUser.name || signedUser.email)) || "?").charAt(0).toUpperCase();
 
   useEffect(() => {
     (async () => {
@@ -348,7 +348,7 @@ export default function App() {
                 aria-haspopup="dialog"
                 onClick={() => setProfileOpen(true)}
               >
-                <span className="yyc-avatar">{profileInitial}</span>
+                <Avatar name={signedUser.name} email={signedUser.email} size={30} />
                 <span style={{ minWidth: 0, flex: 1 }}>
                   <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{signedUser.name || signedUser.email}</span>
                   <span style={{ display: "block", fontSize: 11, color: P.sub, marginTop: 1 }}>{{ admin: "Admin", editor: "Editor" }[signedUser.role] || (signedUser.isAdmin ? "Admin" : "Viewer")} · Profile</span>
@@ -402,7 +402,7 @@ export default function App() {
                 aria-label="Your profile"
                 onClick={() => setProfileOpen(true)}
               >
-                <span className="yyc-avatar">{profileInitial}</span>
+                <Avatar name={signedUser.name} email={signedUser.email} size={30} />
               </button>
               ) : (
               <button

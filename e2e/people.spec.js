@@ -371,7 +371,7 @@ test('PEO-15 1280px: when a status text is too long for its cell it wraps inside
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
 });
 
-const emails = (page) => page.locator('.yyc-ppl-row:not(.yyc-ppl-head) .yyc-ppl-who').evaluateAll((els) => els.map((e) => (e.textContent.match(/\S+@\S+/) || [''])[0].replace(/^[A-Z]/, '')));
+const emails = (page) => page.locator('.yyc-ppl-row:not(.yyc-ppl-head) .yyc-ppl-who').evaluateAll((els) => els.map((e) => (e.textContent.match(/\S+@\S+/) || [''])[0].replace(/^[A-Z]+/, ''))); // the avatar's initials come first in the text, then the email
 
 test('PEO-16 1280px: clicking a heading sorts the people, clicking it again reverses, and the heading says which way', async ({ page }) => {
   await open(page, { width: 1280, height: 800 });

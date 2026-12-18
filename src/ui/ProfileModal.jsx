@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { P } from "../theme.js";
 import { Icon } from "./Icon.jsx";
 import { NameForm } from "./NameForm.jsx";
+import { Avatar } from "./Avatar.jsx";
 
 /* The signed-in person's profile: who they are, change password, log out. While a password is being saved nothing else can be pressed or closed. */
 export function ProfileModal({ user, onClose, onChanged }) {
@@ -37,7 +38,7 @@ export function ProfileModal({ user, onClose, onChanged }) {
     <div className="yyc-modal-backdrop" onClick={() => { if (!busy) onClose(); }}>
       <div className="yyc-modal" role="dialog" aria-modal="true" aria-label="Your profile" style={{ width: 400, maxWidth: "94vw", padding: 24 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18 }}>
-          <span className="yyc-avatar" style={{ width: 44, height: 44, fontSize: 18 }}>{(user.name || user.email || "?").charAt(0).toUpperCase()}</span>
+          <Avatar name={user.name} email={user.email} size={44} />
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 15, fontWeight: 750, overflowWrap: "anywhere", lineHeight: 1.3 }}>{user.name || user.email}</div>
             <div style={{ fontSize: 12.5, color: P.sub, marginTop: 2, overflowWrap: "anywhere" }}>{user.name ? `${user.email} · ` : ""}{{ admin: "Admin", editor: "Editor" }[user.role] || (user.isAdmin ? "Admin" : "Viewer")}</div>
