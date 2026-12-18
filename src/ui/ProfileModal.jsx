@@ -5,6 +5,7 @@ import { P } from "../theme.js";
 import { Icon } from "./Icon.jsx";
 import { NameForm } from "./NameForm.jsx";
 import { Avatar } from "./Avatar.jsx";
+import { ThemeChoice } from "./ThemeToggle.jsx";
 
 /* The signed-in person's profile: who they are, change password, log out. While a password is being saved nothing else can be pressed or closed. */
 export function ProfileModal({ user, onClose, onChanged }) {
@@ -51,6 +52,10 @@ export function ProfileModal({ user, onClose, onChanged }) {
             onSave={async (nm) => { const out = await window.db.profileSetName(nm); window.storage.user = { ...window.storage.user, name: out.name }; if (onChanged) onChanged(); setNameDone(true); setView("main"); }} />
         ) : view === "main" ? (
           <div style={{ display: "grid", gap: 10 }}>
+            <div style={{ display: "grid", gap: 6 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: P.sub }}>Appearance</div>
+              <ThemeChoice />
+            </div>
             {nameDone && <div role="status" style={{ fontSize: 13, color: P.greenText, fontWeight: 650 }}>Your name was saved.</div>}
             {done && <div role="status" style={{ fontSize: 13, color: P.greenText, fontWeight: 650 }}>Your password was changed.</div>}
             <button className="yyc-btn-secondary" style={{ justifyContent: "center", ...lock }} disabled={busy} onClick={() => { setNameDone(false); setDone(false); setView("name"); }}>

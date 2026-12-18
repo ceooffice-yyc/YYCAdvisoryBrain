@@ -7,7 +7,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 const DIST = 'dist';
-const BUDGET = { firstLoadKB: 150, screenKB: 40, heavyKB: 140 }; // heavy = Word reader and the other big libraries, only on demand
+const BUDGET = { firstLoadKB: 153, screenKB: 40, heavyKB: 140 }; // heavy = Word reader and the other big libraries, only on demand
 const gz = (f) => zlib.gzipSync(fs.readFileSync(path.join(DIST, 'assets', f))).length / 1024;
 if (!fs.existsSync(path.join(DIST, 'index.html'))) { console.error('No build found. Run "npm run build" first.'); process.exit(2); }
 

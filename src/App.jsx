@@ -7,6 +7,7 @@ import { Icon } from "./ui/Icon.jsx";
 import { GlobalStyles } from "./ui/GlobalStyles.jsx";
 import { BrandMark } from "./ui/BrandMark.jsx";
 import { Avatar } from "./ui/Avatar.jsx";
+import { ThemeToggle } from "./ui/ThemeToggle.jsx";
 import { CopyFallback } from "./ui/CopyFallback.jsx";
 import { DocLoading } from "./ui/DocLoading.jsx";
 import { closeDoc, navigate, useRoute } from "./lib/route.js";
@@ -331,6 +332,7 @@ export default function App() {
           </nav>
 
           <div className="yyc-sidebar-foot">
+            <ThemeToggle variant="row" />
             {/* [ZH disabled for now — English only] language switcher
             <div className="yyc-lang">
               {["en", "zh"].map((l) => (
@@ -383,6 +385,7 @@ export default function App() {
               </div>
             </div>
             <div className="yyc-topbar-actions">
+              <ThemeToggle variant="icon" />
               <button type="button" className="yyc-icon-btn yyc-topbar-search" onClick={() => setPalette(true)} aria-label="Search the library"><Icon name="search" size={18} /></button>
               {/* [ZH disabled for now — English only] language switcher
               <div className="yyc-lang">

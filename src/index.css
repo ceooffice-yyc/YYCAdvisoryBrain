@@ -66,9 +66,40 @@
   -webkit-text-size-adjust: 100%;
 }
 
-/* Dark theme: follows the device setting. Tuned separately, not inverted: fills stay deep enough for white text, reading colours are lighter. */
+/* Dark theme: follows the device setting (Auto) unless the person chose Light or Dark (<html data-theme>, see src/lib/theme.js). Tuned separately, not inverted: fills stay deep enough for white text, reading colours are lighter. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+    --paper: #0D1720; --paper-deep: #101C27; --card: #142230; --wash: #1B2B3A;
+    --ink: #E8F0F6; --sub: #A9BAC8; --faint: #8FA2B2;
+    --line: #223445; --line-dark: #345066;
+
+    --brand: #26ABE2; --brand-dark: #4BBDEA; --brand-soft: #12354A; --brand-text: #7CCDF3;
+    --brand-deep: #0F5D8A; --brand-deep-text: #A8DCF5; --title: #E8F6FF;
+    --brand-rgb: 38, 171, 226;
+    --gold: #C9981C; --gold-dark: #E0B648; --gold-soft: #33290F; --gold-text: #EDC865;
+    --green: #2E9F69; --green-soft: #15301F; --green-text: #7FDCAA;
+    --red: #CF3A14; --red-soft: #3D1E15; --red-text: #FF9A78; --danger-rgb: 232, 96, 60;
+    --logout-bg: #3A2328; --logout-bg-hover: #47262B; --logout-ink: #FFA8A0; --logout-line: #6B3A40;
+    --blue: #7E8EC0; --blue-soft: #222739; --blue-text: #B4C0EA;
+
+    --on-fill: #FFFFFF;
+    --on-brand: #FFFFFF;
+    --page-bg: var(--paper); --side-bg: var(--card); --nav-active-bg: var(--brand-soft); --nav-active-shadow: none; --bar-sel: #CDEFFC;
+    --bubble-user: linear-gradient(135deg, #1F6A92 0%, #17506F 100%); --bubble-user-ink: #FFFFFF; --bubble-user-line: #2C88B8;
+    --toast-bg: #E8F0F6; --toast-ink: #0F1B26;
+    --glass: rgba(20, 34, 48, 0.92);
+    --backdrop: rgba(0, 0, 0, 0.62);
+
+    --s1: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --s2: 0 2px 6px rgba(0, 0, 0, 0.4), 0 8px 20px rgba(0, 0, 0, 0.3);
+    --s3: 0 6px 16px rgba(0, 0, 0, 0.45), 0 18px 44px rgba(0, 0, 0, 0.4);
+    --focus: 0 0 0 3px rgba(124, 205, 243, 0.32);
+    --ring: #E8F0F6;
+    --select-bg: #1A5578; --select-ink: #FFFFFF; /* about 8:1 */
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper: #0D1720; --paper-deep: #101C27; --card: #142230; --wash: #1B2B3A;
     --ink: #E8F0F6; --sub: #A9BAC8; --faint: #8FA2B2;
     --line: #223445; --line-dark: #345066;

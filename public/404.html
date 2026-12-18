@@ -5,6 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex" />
+  <script src="/theme-init.js"></script>
   <meta name="theme-color" content="#EAF5FC" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0D1720" media="(prefers-color-scheme: dark)" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -14,8 +15,9 @@
   <noscript><meta http-equiv="refresh" content="3;url=/" /></noscript>
   <style>
     :root { --bg: #EAF5FC; --card: #FFFFFF; --ink: #0F1B26; --title: #08293C; --sub: #3F5366; --line: #D2E7F4; --line-dark: #B3D3E8; --brand: #26ABE2; --brand-dark: #1E9ED6; --brand-ink: #FFFFFF; --gold: #B8860B; --track: #D2E7F4; }
+    :root[data-theme="dark"] { --bg: #0D1720; --card: #142230; --ink: #E8F0F6; --title: #E8F6FF; --sub: #A9BAC8; --line: #223445; --line-dark: #345066; --brand: #26ABE2; --brand-dark: #4BBDEA; --brand-ink: #FFFFFF; --gold: #C9981C; --track: #223445; }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #0D1720; --card: #142230; --ink: #E8F0F6; --title: #E8F6FF; --sub: #A9BAC8; --line: #223445; --line-dark: #345066; --brand: #26ABE2; --brand-dark: #4BBDEA; --brand-ink: #FFFFFF; --gold: #C9981C; --track: #223445; }
+      :root:not([data-theme="light"]) { --bg: #0D1720; --card: #142230; --ink: #E8F0F6; --title: #E8F6FF; --sub: #A9BAC8; --line: #223445; --line-dark: #345066; --brand: #26ABE2; --brand-dark: #4BBDEA; --brand-ink: #FFFFFF; --gold: #C9981C; --track: #223445; }
     }
     * { box-sizing: border-box; }
     html { -webkit-text-size-adjust: 100%; }

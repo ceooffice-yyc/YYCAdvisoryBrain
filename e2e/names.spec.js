@@ -82,11 +82,11 @@ test('NAME-A1 the avatar shows two initials in the sidebar and the profile, in a
   await expect(av).toHaveText('MT');
   await expect(av).toHaveAttribute('aria-hidden', 'true');
   expect(await av.evaluate((e) => getComputedStyle(e).fontWeight)).toBe('600');
-  expect(await av.evaluate((e) => e.getBoundingClientRect().width)).toBe(44);
+  expect(await av.evaluate((e) => e.offsetWidth)).toBe(44); // the layout size: the pop-up is still scaling in, so its on-screen size is not 44 yet
   await page.keyboard.press('Escape');
   const side = page.locator('.yyc-profile-btn:visible .yyc-av').first();
   await expect(side).toHaveText('MT');
-  expect(await side.evaluate((e) => e.getBoundingClientRect().width)).toBe(30);
+  expect(await side.evaluate((e) => e.offsetWidth)).toBe(30);
 });
 
 test('NAME-A2 a Chinese name shows the given name (the last two characters)', async ({ page }) => {

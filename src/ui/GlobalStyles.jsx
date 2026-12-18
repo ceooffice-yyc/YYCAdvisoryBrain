@@ -49,6 +49,25 @@ export function GlobalStyles() {
       .yyc-avatar { width: 30px; height: 30px; border-radius: 50%; background: ${P.brandDeep}; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; flex-shrink: 0; }
       .yyc-admin-btn:hover { background: ${P.wash}; border-color: ${P.ink}; color: ${P.ink}; }
       .yyc-admin-btn.is-on { background: ${P.brandDeep}; border-color: ${P.brandDeepText}; color: #fff; }
+      /* light / dark switch (src/lib/theme.js, src/ui/ThemeToggle.jsx): the new theme grows as a circle from the pressed button */
+      .yyc-vt::view-transition-old(root), .yyc-vt::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+      .yyc-vt::view-transition-old(root) { z-index: 1; } .yyc-vt::view-transition-new(root) { z-index: 2; }
+      .yyc-theme-fade, .yyc-theme-fade * { transition: background-color .35s ease, color .35s ease, border-color .35s ease, fill .35s ease, box-shadow .35s ease !important; }
+      .yyc-theme-btn { display: flex; align-items: center; gap: 10px; font-family: inherit; font-size: 12.5px; font-weight: 600; color: ${P.ink}; background: ${P.card}; border: 1px solid ${P.line}; cursor: pointer; }
+      .yyc-theme-btn:hover { border-color: ${P.ink}; }
+      .yyc-theme-btn.is-row { width: 100%; padding: 8px 10px; border-radius: 11px; text-align: left; }
+      .yyc-theme-btn.is-row small { margin-left: auto; font-size: 10.5px; font-weight: 700; color: ${P.sub}; border: 1px solid ${P.lineDark}; border-radius: 999px; padding: 1px 8px; }
+      .yyc-theme-btn.is-icon { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%; border-color: ${P.lineDark}; color: ${P.sub}; }
+      .yyc-theme-ico { position: relative; width: 18px; height: 18px; flex: none; }
+      .yyc-theme-ico svg { position: absolute; inset: 0; transition: transform .5s cubic-bezier(.34, 1.56, .64, 1), opacity .25s ease; }
+      .yyc-theme-btn:not(.is-dark) .yyc-sun { transform: rotate(90deg) scale(.3); opacity: 0; }
+      .yyc-theme-btn.is-dark .yyc-moon { transform: rotate(-90deg) scale(.3); opacity: 0; }
+      .yyc-theme-seg { display: flex; background: ${P.wash}; border: 1px solid ${P.line}; border-radius: 12px; padding: 3px; gap: 2px; }
+      .yyc-theme-seg button { flex: 1; font-family: inherit; font-size: 13px; font-weight: 600; padding: 8px 10px; border-radius: 9px; border: 0; background: transparent; color: ${P.sub}; cursor: pointer; min-height: 36px; }
+      .yyc-theme-seg button[aria-checked="true"] { background: ${P.card}; color: ${P.brandText}; box-shadow: 0 1px 4px rgba(8, 41, 60, 0.2); }
+      @media (prefers-reduced-motion: reduce) { .yyc-theme-ico svg { transition: none; } }
+      @media (max-width: 899px) { .yyc-theme-btn.is-icon { width: 44px; height: 44px; } .yyc-theme-seg button { min-height: 44px; } .yyc-topbar .yyc-brand { min-width: 0; } .yyc-topbar-actions { flex-shrink: 0; } }
+      @media (max-width: 359px) { .yyc-topbar .yyc-brand-text { display: none; } } /* the narrowest phones: the logo alone, so the three buttons fit */
       .yyc-foot-note { display: flex; gap: 9px; align-items: flex-start; font-size: 11.5px; color: ${P.faint}; line-height: 1.5; padding: 2px 6px 0; }
       .yyc-foot-note::before { content: ""; flex-shrink: 0; width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: ${P.brand}; box-shadow: 0 0 0 3px rgba(var(--brand-rgb), 0.16); }
       .yyc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: transparent; }
