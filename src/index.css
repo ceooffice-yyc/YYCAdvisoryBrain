@@ -187,7 +187,6 @@ textarea.auth-field { min-height: 76px; line-height: 1.5; }
 
 /* The first screen, before the app has loaded (index.html) and while it checks who is signed in (src/main.jsx) */
 .boot { min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; color: var(--sub); font-weight: 600; text-align: center; }
-.boot svg { width: 56px; height: 56px; border-radius: 14px; box-shadow: 0 10px 20px -10px rgba(var(--brand-rgb), 0.6); }
 
 
 /* The outer container */

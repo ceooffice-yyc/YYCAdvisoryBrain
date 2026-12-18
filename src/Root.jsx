@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import App from './App.jsx'
 import { BrandMark } from './ui/BrandMark.jsx'
+import { BootScreen } from './ui/BootScreen.jsx'
 
 // Decides what to show before the app: with the shared database (Supabase) people must sign in first; without it the app opens directly.
 // Sign-in screen: sign in, "Request access" (an admin approves it), "Forgot password?". An invite or reset email leads to "Set your password".
@@ -228,7 +229,7 @@ export default function Root({ boot }) {
   }
 
   if (phase === 'error') return <Message title="The site is not set up correctly">{boot.error} Please tell your administrator.</Message>
-  if (phase === 'checking') return <Message title="Loading…">Checking your sign-in.</Message>
+  if (phase === 'checking') return <BootScreen text="Checking your sign-in…" />
   if (phase === 'confirm') {
     const clearUrl = () => { try { window.history.replaceState(null, '', window.location.pathname) } catch { /* ignore */ } }
     return <ConfirmLink kind={boot.tokenType} tokenHash={boot.tokenHash} onVerified={() => { clearUrl(); setPhase('setpw') }} onFailed={() => { clearUrl(); toLogin(EXPIRED) }} />

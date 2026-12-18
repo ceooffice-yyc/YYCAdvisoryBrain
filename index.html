@@ -17,21 +17,31 @@
   <!-- Critical styles, inline: the first screen is styled even before the main stylesheet arrives (the dev server adds it with JavaScript, a slow
        network can delay it). Same colours as the tokens in src/index.css; the full stylesheet takes over. -->
   <style>
-    :root { color-scheme: light dark; --b-paper: #EAF5FC; --b-sub: #3F5366; }
+    :root { color-scheme: light dark; --b-paper: #EAF5FC; --b-sub: #3F5366; --b-page: #fff; --b-page2: #C6DCEB; --b-cover: #1877B5; --b-gold: #FFD166; }
     :root[data-theme="light"] { color-scheme: light; }
-    :root[data-theme="dark"] { color-scheme: dark; --b-paper: #0D1720; --b-sub: #A9BAC8; }
-    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --b-paper: #0D1720; --b-sub: #A9BAC8; } }
+    :root[data-theme="dark"] { color-scheme: dark; --b-paper: #0D1720; --b-sub: #A9BAC8; --b-page: #E9F3FA; --b-page2: #B9CFDF; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --b-paper: #0D1720; --b-sub: #A9BAC8; --b-page: #E9F3FA; --b-page2: #B9CFDF; } }
     html, body { margin: 0; background: var(--b-paper); }
     body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
     .boot { min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; color: var(--b-sub); font-weight: 600; text-align: center; }
-    .boot svg { width: 56px; height: 56px; border-radius: 14px; box-shadow: 0 10px 20px -10px rgba(38, 171, 226, 0.6); }
+    .boot .bk-book { position: relative; width: 170px; height: 100px; perspective: 600px; }
+    .bk-cv { position: absolute; left: 0; right: 0; bottom: 0; height: 12px; background: var(--b-cover); border-radius: 3px 3px 8px 8px; }
+    .bk-l, .bk-r, .bk-f { position: absolute; bottom: 10px; width: 80px; height: 84px; background: var(--b-page); border: 1px solid var(--b-page2); box-sizing: border-box; }
+    .bk-l { left: 4px; border-radius: 6px 0 0 3px; }
+    .bk-r { right: 4px; border-radius: 0 6px 3px 0; }
+    .bk-f { left: 50%; border-radius: 0 6px 3px 0; transform-origin: left center; animation: bk-flip 2.7s ease-in-out infinite; animation-delay: calc(var(--i) * 0.45s); }
+    .bk-l::before, .bk-r::before, .bk-f::before { content: ""; position: absolute; left: 12px; right: 12px; top: 16px; height: 3px; border-radius: 2px; background: var(--b-page2); box-shadow: 0 9px 0 var(--b-page2), 0 18px 0 var(--b-page2), 0 27px 0 var(--b-page2); }
+    .bk-spark { position: absolute; top: -4px; left: 50%; width: 14px; height: 14px; margin-left: -7px; background: var(--b-gold); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: bk-tw 2.4s ease-in-out infinite; }
+    @keyframes bk-flip { 0% { transform: rotateY(0); opacity: 1; } 55% { transform: rotateY(-178deg); opacity: 1; } 90% { transform: rotateY(-178deg); opacity: 1; } 100% { transform: rotateY(-178deg); opacity: 0; } }
+    @keyframes bk-tw { 0%, 100% { transform: scale(0.4); opacity: 0.3; } 50% { transform: scale(1.15); opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .bk-f, .bk-spark { animation: none; } .bk-spark { opacity: 1; transform: scale(0.9); } }
     .boot p { margin: 0; }
   </style>
 </head>
 
 <body>
   <!-- Shown by the browser at once, before any script has arrived; the app replaces it (PERF-01). -->
-  <div id="root"><div class="boot" role="status"><svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><linearGradient id="bmb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4FC3F0"/><stop offset=".5" stop-color="#26ABE2"/><stop offset="1" stop-color="#1A90C9"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#bmb)"/><path d="M0 15C0 6.7 6.7 0 15 0H49C57.3 0 64 6.7 64 15V20C46 26 18 26 0 20Z" fill="#fff" fill-opacity=".09"/><g transform="translate(0 5)"><g transform="translate(0 1.6)" fill="#06344E" fill-opacity=".3"><path d="M31 27C25.5 23.6 18.5 23 12 24.6V44.6C18.5 43 25.5 43.6 31 47Z"/><path d="M33 27C38.5 23.6 45.5 23 52 24.6V44.6C45.5 43 38.5 43.6 33 47Z"/><path d="M32 7C32.8 11 35 13.2 39 14C35 14.8 32.8 17 32 21C31.2 17 29 14.8 25 14C29 13.2 31.2 11 32 7Z"/></g><path d="M31 27C25.5 23.6 18.5 23 12 24.6V44.6C18.5 43 25.5 43.6 31 47Z" fill="#fff"/><path d="M33 27C38.5 23.6 45.5 23 52 24.6V44.6C45.5 43 38.5 43.6 33 47Z" fill="#fff" fill-opacity=".9"/><path d="M32 7C32.8 11 35 13.2 39 14C35 14.8 32.8 17 32 21C31.2 17 29 14.8 25 14C29 13.2 31.2 11 32 7Z" fill="#FFD166"/></g></svg><p>Loading YYC Advisory Brain…</p></div></div>
+  <div id="root"><div class="boot" role="status"><div class="bk-book" aria-hidden="true"><span class="bk-spark"></span><i class="bk-l"></i><i class="bk-r"></i><i class="bk-f" style="--i:0"></i><i class="bk-f" style="--i:1"></i><i class="bk-f" style="--i:2"></i><i class="bk-cv"></i></div><p>Loading YYC Advisory Brain…</p></div></div>
   <script type="module" src="/src/main.jsx"></script>
 </body>
 

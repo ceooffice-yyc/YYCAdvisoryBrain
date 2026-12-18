@@ -584,7 +584,7 @@ test('UI-01 the brand mark shows on the phone top bar, the sign-in screen and th
   const p2 = await ctx.newPage(); await showSignIn(p2); await p2.goto('/');
   await expect(p2.locator('.auth-brand svg')).toBeVisible();
   const p3 = await ctx.newPage(); await p3.route('**/assets/**', (r) => r.abort()); await p3.goto('/', { waitUntil: 'domcontentloaded' });
-  await expect(p3.locator('.boot svg')).toBeVisible(); // the very first screen, before any script, carries the mark inline
+  await expect(p3.locator('.boot .bk-book')).toBeVisible(); // the very first screen, before any script, carries the open book inline
   await ctx.close();
 });
 
