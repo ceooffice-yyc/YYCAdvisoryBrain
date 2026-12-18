@@ -2,23 +2,14 @@
 // step did and how long it took. The steps come from the server as they happen (server/ask/steps.js); nothing here is a timed animation.
 
 import { useEffect, useState } from "react";
+import { BusyMark } from "../ui/BusyMark.jsx";
 
 const fill = (text, values) => String(text || "").replace(/\{(\w+)\}/g, (_, k) => (values[k] ?? ""));
 const seconds = (ms) => (ms < 100 ? "<0.1 s" : `${(ms / 1000).toFixed(1)} s`);
 
-/* The "brain at work" mark: a small network with signals running along its links. Decoration only: the words beside it say what is happening. */
-const NODES = [[20, 5], [33, 12], [33, 28], [20, 35], [7, 28], [7, 12]];
-function Neurons() {
-  return (
-    <svg className="yyc-neurons" viewBox="0 0 40 40" width="52" height="52" aria-hidden="true">
-      <circle className="yyc-neurons-halo" cx="20" cy="20" r="18" />
-      {NODES.map(([x, y], i) => { const [nx, ny] = NODES[(i + 1) % NODES.length]; return <line key={`e${i}`} className="yyc-neurons-edge" x1={x} y1={y} x2={nx} y2={ny} />; })}
-      {NODES.map(([x, y], i) => <line key={`b${i}`} className="yyc-neurons-edge" x1={x} y1={y} x2="20" y2="20" />)}
-      {NODES.map(([x, y], i) => <line key={`l${i}`} className="yyc-neurons-link" style={{ animationDelay: `${i * 0.17}s` }} x1={x} y1={y} x2="20" y2="20" />)}
-      {NODES.map(([x, y], i) => <circle key={`n${i}`} className="yyc-neurons-node" style={{ animationDelay: `${i * 0.17}s` }} cx={x} cy={y} r="3.2" />)}
-      <circle className="yyc-neurons-core" cx="20" cy="20" r="5.5" />
-    </svg>
-  );
+/* The "at work" mark: the same open book with a page turning as on a busy button. Decoration only: the words beside it say what is happening. */
+function WorkMark() {
+  return <span className="yyc-think-book"><BusyMark /></span>;
 }
 
 const ORDER = ["understand", "search", "write", "check"];
@@ -40,7 +31,7 @@ export function ThinkingLive({ t, step, found, note }) {
   return (
     <div className="yyc-typing">
       <div className="yyc-think-row">
-        <Neurons />
+        <WorkMark />
         <div className="yyc-think-body">
           <div className="yyc-think-live" role="status">
             <span className="yyc-think-line" key={text}>{text}</span>

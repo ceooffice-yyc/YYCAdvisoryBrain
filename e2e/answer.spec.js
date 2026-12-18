@@ -30,6 +30,7 @@ for (const scheme of ['light', 'dark']) {
       await page.waitForFunction(() => !!window.say);
       await page.evaluate((add) => { window.say({ step: { id: 'write', state: 'start' } }); window.say({ draft: { at: 0, add } }); }, text.slice(0, 200));
       await expect(page.locator('.yyc-draft')).toContainText('The bakery added');
+      await expect(page.locator('.yyc-draft-row .yyc-avatar svg rect').first()).toBeVisible(); // the writer's avatar is the same brand mark as in every other answer (it was once a white icon on nothing, so it looked blank)
       await expect(page.getByText(/Still writing/)).toBeVisible();
       await expect(page.locator('.yyc-typing')).toHaveCount(0); // the thinking card has stepped aside
       await page.waitForTimeout(600);

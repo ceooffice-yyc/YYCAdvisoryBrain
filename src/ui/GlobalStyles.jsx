@@ -344,15 +344,8 @@ export function GlobalStyles() {
       @keyframes yycSweep { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
       .yyc-think-row { display: flex; align-items: center; gap: 12px; }
       .yyc-think-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 5px; }
-      .yyc-neurons { flex: none; overflow: visible; }
-      .yyc-neurons-halo { fill: ${P.brandSoft}; transform-origin: 20px 20px; animation: yycHalo 1.6s ease-in-out infinite; }
-      .yyc-neurons-edge { stroke: ${P.brand}; stroke-width: .8; opacity: .55; animation: none !important; }
-      .yyc-neurons-link { stroke: ${P.brand}; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 4 14; animation: yycSignal 1s linear infinite; }
-      .yyc-neurons-node { fill: ${P.brand}; animation: yycFire 1.02s ease-in-out infinite; }
-      .yyc-neurons-core { fill: ${P.brand}; transform-origin: 20px 20px; animation: yycHalo 1.1s ease-in-out infinite; }
-      @keyframes yycSignal { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 18; } }
+      .yyc-think-book { flex: none; width: 52px; height: 52px; border-radius: 50%; background: ${P.brandSoft}; color: ${P.brand}; display: grid; place-items: center; font-size: 19px; }
       @keyframes yycFire { 0%, 100% { opacity: .35; } 35% { opacity: 1; } }
-      @keyframes yycHalo { 0%, 100% { transform: scale(.88); } 50% { transform: scale(1.08); } }
       .yyc-think-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 11.5px; }
       .yyc-think-bar { display: inline-flex; gap: 4px; }
       .yyc-think-bar i { width: 28px; height: 4px; border-radius: 4px; background: ${P.line}; }
@@ -385,7 +378,7 @@ export function GlobalStyles() {
       .yyc-think-live { min-width: 0; font-size: 13.5px; font-weight: 650; line-height: 1.4; color: ${P.ink}; }
       .yyc-think-line { display: inline-block; animation: yycThink .3s ease both; }
       @keyframes yycThink { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-      @media (prefers-reduced-motion: reduce) { .yyc-think-line, .yyc-typing::before, .yyc-typing circle, .yyc-typing line, .yyc-think-bar i, .yyc-think-draft b { animation: none !important; } }
+      @media (prefers-reduced-motion: reduce) { .yyc-think-line, .yyc-typing::before, .yyc-think-bar i, .yyc-think-draft b { animation: none !important; } }
       .yyc-think { margin-top: 8px; font-size: 12.5px; color: ${P.sub}; }
       .yyc-think > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border: 1px solid ${P.line}; border-radius: 999px; background: ${P.card}; cursor: pointer; font-weight: 600; list-style: none; }
       .yyc-think > summary::-webkit-details-marker { display: none; }

@@ -2,7 +2,7 @@
 // rest of the chat (every earlier answer) is left alone.
 
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { Icon } from "../ui/Icon.jsx";
+import { BrandMark } from "../ui/BrandMark.jsx";
 import { MarkdownLite } from "../ui/MarkdownLite.jsx";
 
 /* Keeps the newest words in view until the reader moves up to look at something, and again once they come back down.
@@ -50,7 +50,7 @@ export function DraftAnswer({ store, scroller, note }) {
   if (!text) return null;
   return (
     <div className="yyc-msg-row yyc-draft-row" ref={row}>
-      <div className="yyc-avatar is-ai"><Icon name="brain" size={13} /></div>
+      <div className="yyc-avatar is-ai"><BrandMark size={32} /></div>
       <div style={{ maxWidth: "82%" }}>
         <div className="yyc-bubble is-ai yyc-draft"><MarkdownLite text={text} /></div>
         <div className="yyc-draft-note" role="status">{note}</div>
