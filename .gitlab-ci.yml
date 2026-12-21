@@ -1,0 +1,35 @@
+# Merge request checks. Ported from the fast job in .github/workflows/ci.yml.
+# The jobs use no secrets, no database and no AI service.
+# The browser tests (npm run e2e) do not run here yet.
+
+lint:
+  stage: test
+  image: node:22
+  interruptible: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - npm ci
+    - npm run lint
+
+test:
+  stage: test
+  image: node:22
+  interruptible: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - npm ci
+    - npm test
+
+build:
+  stage: test
+  image: node:22
+  interruptible: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - npm ci
+    - npm run build
+    - npm run budget
+    - npm audit --omit=dev --audit-level=high
