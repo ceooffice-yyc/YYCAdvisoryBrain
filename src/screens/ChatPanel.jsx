@@ -22,6 +22,7 @@ import { formatAnswer } from "../lib/copy.js";
 import { MarkdownLite } from "../ui/MarkdownLite.jsx";
 import { WebResearch } from "./WebResearch.jsx";
 import { SourcesPanel } from "./SourcesPanel.jsx";
+import { ModelPicker } from "./ModelPicker.jsx";
 
 /* The "Search online" switch is remembered per person in this browser (off until they switch it on). */
 const webKey = () => `yyc:web:v1:${(window.storage && window.storage.user && window.storage.user.id) || "local"}`;
@@ -54,7 +55,7 @@ const carriedCompany = (msgs) => {
 };
 const needsDisclaimer = (m) => m.role === "ai" && !m.greeting && ((!m.refused && !!m.text) || webWorked(m));
 
-export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }) {
+export function ChatPanel({ t, lang, index, levers, openPreview, flash, msgs, setMsgs }) {
   const me = window.storage?.remote ? window.storage.user : null; // who is signed in: their avatar sits beside their questions
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -214,7 +215,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
       shown: reveal.finish, // resolves when everything that arrived has been shown
       end: () => { reveal.stop(); show(""); },
       onStep: (s) => !signal.aborted && setProgress((p) => ({ step: s.state === "start" ? s : p.step, found: s.id === "search" && s.state === "done" ? s.info : p.found })),
-      made: (r) => (r.steps && r.steps.length ? { thinking: { steps: r.steps, ms: Date.now() - started } } : {}),
+      made: (r) => (r.steps && r.steps.length ? { thinking: { steps: r.steps, ms: Date.now() - started, ...(r.model ? { model: r.model } : {}) } } : {}),
     };
   };
 
@@ -340,9 +341,12 @@ export function ChatPanel({ t, lang, index, levers, openPreview, msgs, setMsgs }
         <div>
           <h1 className="yyc-section-title">{t.tabs.chat}</h1>
         </div>
-        {msgs.length > 0 && (
-          <button className="yyc-btn-secondary" onClick={clearChat} style={{ padding: "8px 14px" }}>{t.clearChat}</button>
-        )}
+        <div className="yyc-chat-head-tools">
+          {window.db?.aiModelGet && window.storage?.user?.isAdmin && <ModelPicker flash={flash} />}
+          {msgs.length > 0 && (
+            <button className="yyc-btn-secondary" onClick={clearChat} style={{ padding: "8px 14px" }}>{t.clearChat}</button>
+          )}
+        </div>
       </div>
 
       {index.length === 0 && (

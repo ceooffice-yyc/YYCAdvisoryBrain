@@ -9,16 +9,16 @@
 //   * the JSON reply is parsed, and retried once with more room if it was cut off or malformed.
 
 import { forwardToGroq, loadGroqKeys } from '../groqProxy.js';
+import { LlmError } from './llmError.js';
+import { geminiCall } from './gemini.js';
+import { normalizeChoice, modelById, geminiKey } from './models.js';
 
+export { LlmError };
 export const GROQ_MODEL = 'openai/gpt-oss-120b';
 const SYSTEM = 'You are a precise JSON engine. Always respond with a single valid JSON object and nothing else.';
 const PER_KEY_TPM = 7600;          // just under the 8,000 tokens/minute of one Groq key
 const MAX_ROOM_WAIT_MS = 8000;     // how long a call waits for budget before going ahead anyway
 const MAX_AUTO_WAIT_SEC = 20;      // a rate limit that clears within this long is waited out, once or twice, instead of failing
-
-export class LlmError extends Error {
-  constructor(kind, message, waitSec = 0) { super(message); this.kind = kind; this.waitSec = waitSec; }
-}
 
 const estimateTokens = (s) => Math.ceil(String(s || '').length / 3.5);
 const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -47,7 +47,7 @@ export function makeBudget({ limit, now = Date.now, sleep = realSleep, maxWaitMs
 }
 
 const parseJson = (text) => {
-  const clean = String(text || '').replace(/```json/gi, '').replace(/```/g, '').trim();
+  const clean = String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/```json/gi, '').replace(/```/g, '').trim();
   const start = clean.indexOf('{');
   const end = clean.lastIndexOf('}');
   if (start === -1 || end === -1) throw new Error('no json in response');
@@ -63,7 +63,12 @@ const retryHint = (msg) => {
   return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + parseFloat(m[3]) : 0;
 };
 
-export function makeLlm({ env = process.env, forward = forwardToGroq, budget, keys, log = console.error, sleep = realSleep } = {}) {
+/* choice: { primary, fallback } model ids (see server/ask/models.js); none means gpt-oss-120b alone. The choice is fixed for the life of this client, which is one
+   message: a setting changed while an answer is being written only reaches the next message. */
+export function makeLlm({ env = process.env, forward = forwardToGroq, budget, keys, log = console.error, sleep = realSleep, choice, gemini = geminiCall, fetchImpl } = {}) {
+  const picked = normalizeChoice(choice);
+  const primary = modelById(picked.primary);
+  const fallback = picked.fallback ? modelById(picked.fallback) : null;
   const groqKeys = keys || loadGroqKeys(env);
   const shared = budget || makeBudget({ limit: PER_KEY_TPM * Math.max(1, groqKeys.length) });
 
@@ -73,7 +78,7 @@ export function makeLlm({ env = process.env, forward = forwardToGroq, budget, ke
      uses more tokens), onContent (called with the reply so far, as it is written; if that way fails, the ordinary way is used) */
   const effortOf = (v) => (['low', 'medium', 'high'].includes(String(v)) ? String(v) : null);
   const defaultEffort = effortOf(env.ASK_REASONING) || 'low';
-  async function json(prompt, { maxTokens = 1500, retries = 1, expectedOutput = 600, waitOnLimit = true, reasoning, onContent } = {}) {
+  async function groqJson(entry, prompt, { maxTokens = 1500, retries = 1, expectedOutput = 600, waitOnLimit = true, reasoning, onContent } = {}) {
     const effort = effortOf(reasoning) || defaultEffort;
     let useReasoning = true;
     let live = !!onContent;
@@ -84,7 +89,7 @@ export function makeLlm({ env = process.env, forward = forwardToGroq, budget, ke
       const max = Math.max(600, Math.min(maxTokens * (attempt + 1), PER_KEY_TPM - inputTokens - 100));
       const handle = await shared.reserve(inputTokens + Math.min(max, expectedOutput));
       // Groq's JSON mode delivers the whole reply in one piece, so a live attempt goes without it; the ordinary way keeps it
-      const body = { model: GROQ_MODEL, temperature: 0.1, max_tokens: max, ...(live ? { stream: true } : { response_format: { type: 'json_object' } }), messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt }] };
+      const body = { model: entry.model, temperature: 0.1, max_tokens: max, ...(live ? { stream: true } : { response_format: { type: 'json_object' } }), messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt }] };
       if (useReasoning) body.reasoning_effort = effort;
       const { status, text, retryAfter } = await forward(body, { keys: groqKeys, ...(live ? { onContent } : {}) });
       if (status === 400 && useReasoning && /reasoning_effort/i.test(text)) { useReasoning = false; attempt--; continue; }
@@ -110,5 +115,48 @@ export function makeLlm({ env = process.env, forward = forwardToGroq, budget, ke
     }
     throw lastErr || new LlmError('http', 'The AI request failed.');
   }
-  return { json };
+  /* Gemini: no shared per-minute budget (that one is Groq's); a rate limit is handed on at once, so the fallback can answer */
+  async function geminiJson(entry, prompt, { maxTokens = 1500, retries = 1, onContent } = {}) {
+    let live = !!onContent;
+    let lastErr;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      let r;
+      try {
+        r = await gemini({ model: entry.model, key: geminiKey(env), system: SYSTEM, prompt, maxTokens: Math.max(800, maxTokens * (attempt + 1)), ...(live ? { onContent } : {}), fetchImpl });
+      } catch (e) {
+        if (live && e instanceof LlmError && e.kind === 'http') { live = false; attempt--; continue; } // the ordinary way
+        throw e;
+      }
+      try { return parseJson(r.text); } catch (e) {
+        lastErr = new LlmError('json_output', `The AI reply could not be read (${e.message}).`);
+        log(`AI reply unreadable on attempt ${attempt + 1}: ${e.message}`);
+        if (live) { live = false; attempt--; }
+      }
+    }
+    throw lastErr || new LlmError('http', 'The AI request failed.');
+  }
+
+  /* the model in use for this message; it moves to the fallback once, when the main model cannot answer, and stays there for the rest of the message */
+  let active = primary;
+  const used = [];
+  let fellBack = false;
+  let reason = null;
+  const call = (entry, prompt, options) => (entry.provider === 'gemini' ? geminiJson(entry, prompt, options) : groqJson(entry, prompt, options));
+  async function json(prompt, options = {}) {
+    try {
+      const out = await call(active, prompt, options);
+      if (!used.includes(active.id)) used.push(active.id);
+      return out;
+    } catch (e) {
+      if (active !== primary || !fallback || !(e instanceof LlmError)) throw e;
+      log(`${primary.id} could not answer (${e.kind}); using ${fallback.id} for this message`);
+      active = fallback; fellBack = true; reason = e.kind;
+      const out = await call(fallback, prompt, options);
+      if (!used.includes(fallback.id)) used.push(fallback.id);
+      return out;
+    }
+  }
+  /* what answered this message, for the trace and the details panel */
+  const info = () => ({ primary: primary.id, fallback: fallback ? fallback.id : null, used: [...used], fellBack, reason });
+  return { json, info };
 }

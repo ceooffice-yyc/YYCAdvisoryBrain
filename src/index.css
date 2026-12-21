@@ -132,6 +132,8 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
+/* a pop-up is open: the page behind it does not scroll (src/lib/scrollLock.js); the width of the scroll bar it loses is kept, so nothing shifts sideways */
+html.yyc-scroll-locked { overflow: hidden; padding-right: var(--yyc-scrollbar, 0px); }
 ::selection { background: var(--select-bg); color: var(--select-ink); }
 body { background: var(--paper); color: var(--ink); min-height: 100vh; min-height: 100dvh; }
 h1, h2, h3 { font-family: var(--sans); color: var(--ink); }

@@ -9,11 +9,12 @@ export function DocLoading({ onClose }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => { const timer = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(timer); }, []);
   return (
-    <div className="yyc-modal-backdrop" onClick={onClose}>
-      <div className="yyc-modal" style={{ width: 840, maxWidth: "100%", padding: 24 }} onClick={(e) => e.stopPropagation()}>
+    <div className="yyc-modal-backdrop yyc-backdrop-full" onClick={onClose}>
+      <div className="yyc-modal yyc-modal-sheet yyc-modal-fixed" style={{ width: 840, maxWidth: "100%", padding: 24 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
           <button type="button" className="yyc-icon-btn" onClick={onClose} aria-label="Cancel opening the document"><Icon name="close" size={14} /></button>
         </div>
+        <div className="yyc-modal-scroll">
         <SkeletonLines rows={8} label="Opening the document" />
         {slow && (
           <div role="alert" className="yyc-docload-slow">
@@ -25,6 +26,7 @@ export function DocLoading({ onClose }) {
             </div>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

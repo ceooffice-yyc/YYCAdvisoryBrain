@@ -276,6 +276,16 @@ create table if not exists public.account_events (
 create index if not exists account_events_at_idx on public.account_events (at desc);
 alter table public.account_events enable row level security;    -- no policies: only the server (service-role key) can read or write
 
+-- app_settings holds the few settings an admin changes inside the app. Today: "ask_model", the AI model(s) that write the answers of Ask the Brain
+-- ({ "primary": "gpt-oss-120b", "fallback": null }). The server reads it at the start of every message; with no row, or if it cannot be read, gpt-oss-120b is used. Safe to run again.
+create table if not exists public.app_settings (
+  key         text primary key,
+  value       jsonb not null,
+  updated_at  timestamptz not null default now(),
+  updated_by  text
+);
+alter table public.app_settings enable row level security;      -- no policies: only the server (service-role key) can read or write
+
 
 -- ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 -- Defence in depth. The browser never reads or writes these tables (it only signs in, and everything else goes through the server with the

@@ -77,7 +77,7 @@ function ImportPreviewModal({ t, plan, busy, onCancel, onConfirm }) {
   const chip = (st) => <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 9px", borderRadius: 999, color: IMPORT_STATE[st][1], background: IMPORT_STATE[st][2], whiteSpace: "nowrap" }}>{IMPORT_STATE[st][0]}</span>;
   return (
     <div className="yyc-modal-backdrop" onClick={() => !busy && onCancel()}>
-      <div className="yyc-modal" style={{ width: 760, maxWidth: "100%", padding: 24, maxHeight: "90vh", display: "flex", flexDirection: "column" }} onClick={(e) => e.stopPropagation()}>
+      <div className="yyc-modal yyc-modal-fixed" style={{ width: 760, maxWidth: "100%", padding: 24 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
           <div>
             <div style={{ fontSize: 11, color: P.brandText, fontWeight: 750, letterSpacing: ".08em", textTransform: "uppercase" }}>Import backup</div>
@@ -1780,7 +1780,7 @@ export function KnowledgePanel({
 
       {editLeverRecord && (
         <div className="yyc-modal-backdrop" onClick={() => !busy && setEditLeverRecord(null)}>
-          <div className="yyc-modal yyc-edit-record-modal" style={{ width: 700, maxWidth: "100%", padding: 26 }} onClick={(e) => e.stopPropagation()}>
+          <div className="yyc-modal yyc-edit-record-modal yyc-modal-fixed" style={{ width: 700, maxWidth: "100%", padding: 26 }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 2, paddingBottom: 16, borderBottom: `1px solid ${P.line}` }}>
               <div>
                 <div style={{ fontSize: 11, fontWeight: 700, color: P.brandText, letterSpacing: ".08em", textTransform: "uppercase" }}>{t.levers[editLeverRecord.lever] || editLeverRecord.lever}</div>
@@ -1788,6 +1788,7 @@ export function KnowledgePanel({
               </div>
               <button className="yyc-icon-btn" onClick={() => setEditLeverRecord(null)} disabled={busy} title={t.cancel} aria-label={t.cancel}><Icon name="close" size={13} /></button>
             </div>
+            <div className="yyc-modal-scroll">
             <label style={S.label}>Lever</label>
             <select className="yyc-input" aria-label="Lever" value={editLeverRecord.lever || "price"} onChange={(e) => setEditLeverRecord((r) => ({ ...r, lever: e.target.value }))}>
               {leverKeys.map((lever) => <option key={lever} value={lever}>{t.levers[lever]}</option>)}
@@ -1811,7 +1812,8 @@ export function KnowledgePanel({
             <label className="yyc-edit-record-field" style={S.label}>Source section</label>
             <input className="yyc-input" value={editLeverRecord.section || ""} onChange={(e) => setEditLeverRecord((r) => ({ ...r, section: e.target.value }))} />
             {errMsg && <div style={{ color: P.redText, fontSize: 12.5, marginTop: 12 }}>{errMsg}</div>}
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 24, paddingTop: 16, borderTop: `1px solid ${P.line}` }}>
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 12, paddingTop: 16, borderTop: `1px solid ${P.line}` }}>
               <button className="yyc-btn-secondary" onClick={() => setEditLeverRecord(null)} disabled={busy}>{t.cancel}</button>
               <button className="yyc-btn-primary" onClick={saveLeverRecord} disabled={busy} aria-busy={busy || undefined}>{busy && <BusyMark />}{busy ? "Saving…" : t.saveChanges}</button>
             </div>

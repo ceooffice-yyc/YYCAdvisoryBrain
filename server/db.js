@@ -23,6 +23,8 @@ import { withTrace } from './trace.js';
 import { authConfigured, authenticate, clearAuthCache } from './auth.js';
 import * as acct from './accounts.js';
 import { webEnabled } from './ask/web.js';
+import * as askModels from './ask/models.js';
+import { testModel } from './ask/modelTest.js';
 import { cleanDocHtml, cleanerReady } from './sanitize.js';
 import { fitHtml } from './htmlCheck.js';
 import { hit, waitFor, limitKey, clientIp as ipOf, limitFrom } from './rateLimit.js';
@@ -417,6 +419,24 @@ const OPS = {
       const rows = must(await q, 'read ask log').map(({ trace, ...r }) => ({ ...r, search: (trace && trace.search) || null, timings: (trace && trace.ms) || null }));
       // the "unmatched figures" filter is applied here rather than in the query, so it does not depend on how JSON columns are compared
       return { log: a.filter === 'figures' ? rows.filter((r) => Array.isArray(r.unsupported) && r.unsupported.length).slice(0, limit) : rows };
+    },
+  },
+  // ── the AI model of Ask the Brain (admin only; see server/ask/models.js) ──
+  ai_model_get: { level: 'admin', run: async ({ sb, env }) => askModels.describeChoice(sb, env) },
+  ai_model_test: { // one real call to one model; saves nothing
+    level: 'admin',
+    run: async ({ env }, a) => {
+      const m = askModels.modelById(a.id);
+      if (!m) throw bad('Choose a model from the list.');
+      if (!askModels.providerReady(m, env)) return { ok: false, ms: 0, error: 'it is not set up on this server (its key is missing)' };
+      return testModel(env, m.id);
+    },
+  },
+  ai_model_set: { // the models are tested again here, so one that fails can never be saved
+    level: 'admin',
+    run: async ({ sb, env, user }, a) => {
+      try { await askModels.saveChoice(sb, user, a, { env, test: (id) => testModel(env, id) }); } catch (e) { if (e instanceof askModels.SettingError) throw new HttpError(e.status, e.message); throw e; }
+      return askModels.describeChoice(sb, env);
     },
   },
   gap_list: {

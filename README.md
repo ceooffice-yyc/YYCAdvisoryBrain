@@ -82,7 +82,7 @@ Open **http://localhost:5173**.
 | `GROQ_API_KEY_2` … `GROQ_API_KEY_9` | – | Optional extra keys. When a key hits its rate limit (per-minute or per-day) the same request is retried on the next key; see *Multiple Groq keys* below. |
 | `PORT` | `8787` | Port of the Express server. |
 | `HOST` | `127.0.0.1` | Set `HOST=0.0.0.0` only to share `npm start` on your LAN. |
-| `GEMINI_API_KEY` | – | Optional. Meaning-based search for Ask the Brain (see *Search index*). |
+| `GEMINI_API_KEY` | – | Optional. Meaning-based search for Ask the Brain (see *Search index*), and the Gemini choice in the AI model panel (see *Choosing the AI model*). Use a key with billing on: the library passages are sent to it. |
 | `ASK_RATE_PER_MIN` | `20` | Questions per person per minute in Ask the Brain. |
 | `ASK_LOG` | on | `off` stops writing the `ask_log` table. |
 | `ASK_REASONING` | `low` | How carefully the AI reads before answering: `low`, `medium` or `high`. Higher reads long sources more carefully but is slower and uses more tokens; test it with `npm run eval`. |
@@ -245,6 +245,17 @@ Without the shared database (local mode) the very same pipeline runs inside the 
 | `... --live --hosted` | Same, but searches through your real Supabase index (keyword + meaning), exactly as the website does, so you can measure what the embeddings add. Needs `SUPABASE_*` (and `GEMINI_API_KEY`) in `.env`; reads your real library. |
 
 **Habit that keeps the chatbot good:** whenever a real question goes wrong, add it to `eval/golden.json` (with the documents that should answer it), then fix, then run `npm run eval`.
+
+## Choosing the AI model (admins)
+
+An admin sees a **Model** chip at the top right of Ask the Brain, beside Clear chat. It opens a panel to choose the model that writes the answers and, if wanted, a fallback:
+
+- **GPT-OSS 120B** and **Qwen 3.8 27B** run on Groq (the `GROQ_API_KEY` variables); **Gemini 3.5 Flash-Lite** runs on Google (`GEMINI_API_KEY`). A model whose key is missing is greyed out. The list is fixed in `server/ask/models.js`: nothing else can be chosen.
+- **Test** makes one real call to each chosen model; **Save** tests them again, asks for a confirmation (the choice applies to everyone) and only then saves. A model that fails the test cannot be saved.
+- The choice is read again at the start of **every message**, so a change reaches the next message and never changes an answer already being written. If the main model cannot answer (a rate limit or an error), the fallback answers that one message and the main model is tried again for the next.
+- Each answer's "How this answer was made" says which model wrote it, the ask log keeps it in the trace, and each change is on the Activity trail.
+- Without a saved choice (or if it cannot be read) the answer is written by GPT-OSS 120B, as before. Material extraction, embeddings and online research are not affected.
+- **One-time setup:** run the `app_settings` part of `supabase/schema.sql` in the Supabase SQL editor (it is safe to run again). Until then the screen still works on the default model, and Save says what to run.
 
 ## Deploy to Vercel
 

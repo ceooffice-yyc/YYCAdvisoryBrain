@@ -449,6 +449,7 @@ export default function App() {
                       index={index}
                       levers={levers}
                       openPreview={openPreview}
+                      flash={flash}
                       msgs={chatMsgs}
                       setMsgs={setChatMsgs}
                     />
