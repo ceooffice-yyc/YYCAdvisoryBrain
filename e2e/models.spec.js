@@ -530,3 +530,79 @@ test.describe('icon-only buttons when the box is narrow', () => {
     });
   }
 });
+
+/* ------------------------------------------------------------------ the question box stays on screen (small screens) and "Jump to latest" (all screens) */
+test.describe('sticky question box and jump to latest', () => {
+  const scrollTop = (page, w) => (w <= 899 ? page.evaluate(() => window.scrollTo(0, 0)) : page.locator('.yyc-chat-scroll').evaluate((e) => { e.scrollTop = 0; }));
+  const dist = (page, w) => (w <= 899
+    ? page.evaluate(() => document.documentElement.scrollHeight - (window.scrollY + window.innerHeight))
+    : page.locator('.yyc-chat-scroll').evaluate((e) => e.scrollHeight - e.scrollTop - e.clientHeight));
+  for (const [w, h] of [[320, 640], [375, 667], [768, 1024], [1280, 800]]) {
+    test(`STK/JMP at ${w} px: the question box is always reachable, Jump to latest appears only when away from the end and takes you there`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width: w, height: h });
+      await seed(page);
+      await signedInAs(page, { admin: false, role: 'viewer' });
+      await fakeModels(page);
+      await openAsk(page);
+      await longChat(page, 8);
+      const jump = page.getByRole('button', { name: /Jump to latest/ });
+      await page.waitForTimeout(900);
+      await expect(jump).toHaveCount(0); // at the end after sending: nothing to jump to
+      await scrollTop(page, w);
+      await expect(jump).toBeVisible();
+      const comp = await box(page.locator('.yyc-chat-input-wrap'));
+      expect(comp.b).toBeLessThanOrEqual(h + 1); expect(comp.t).toBeGreaterThanOrEqual(0);
+      if (w <= 899) { // the whole box is on screen, right above the bottom bar, though the chat is scrolled to its top
+        const nav = await box(page.locator('.yyc-botnav'));
+        expect(comp.b).toBeLessThanOrEqual(nav.t + 2); expect(comp.b).toBeGreaterThanOrEqual(nav.t - 6);
+        const q = page.getByPlaceholder(/Ask anything/);
+        await expect(q).toBeInViewport({ ratio: 1 });
+      }
+      const jb = await box(jump);
+      expect(jb.w).toBeGreaterThanOrEqual(44); expect(jb.b).toBeLessThanOrEqual(comp.t + 1);
+      expect(Math.abs((jb.l + jb.r) / 2 - (comp.l + comp.r) / 2)).toBeLessThan(6); // centred above the box
+      await jump.click();
+      await expect.poll(() => dist(page, w), { timeout: 8000 }).toBeLessThan(8);
+      await expect(jump).toHaveCount(0);
+      if (w <= 899) { // at the very end the last answer is not hidden behind the box
+        const last = await box(page.locator('.yyc-msg-row').last());
+        const c2 = await box(page.locator('.yyc-chat-input-wrap'));
+        expect(last.b).toBeLessThanOrEqual(c2.t + 2);
+      }
+    });
+  }
+
+  test('STK-05 on a desktop the question box stays in its normal place (not sticky)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await seed(page);
+    await signedInAs(page, { admin: false, role: 'viewer' });
+    await fakeModels(page);
+    await openAsk(page);
+    expect(await page.locator('.yyc-chat-input-wrap').evaluate((e) => getComputedStyle(e).position)).toBe('relative');
+  });
+
+  test('JMP-03 while an answer is being written the button shows a dot and its name says so', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 375, height: 667 });
+    await seed(page);
+    await signedInAs(page, { admin: false, role: 'viewer' });
+    await fakeModels(page);
+    await openAsk(page);
+    await longChat(page, 6);
+    let release;
+    await page.unroute('**/api/ask');
+    await page.route('**/api/ask', (route) => new Promise((r) => { release = () => { route.fulfill({ json: { kind: 'answer', answerable: true, logId: 'x', text: 'Done.', citations: [], evidence: [], retrieved: [] } }).then(r); }; }));
+    await page.getByPlaceholder(/Ask anything/).fill('One more question please');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const jump = page.getByRole('button', { name: /an answer is being written/ });
+    await expect(jump).toBeVisible();
+    await expect(jump.locator('.yyc-jump-dot')).toHaveCount(1);
+    // it does not sit on top of the floating Stop button
+    const stop = await box(page.getByRole('button', { name: 'Stop' }).first());
+    const jb = await box(jump);
+    expect(!(jb.r <= stop.l || stop.r <= jb.l || jb.b <= stop.t || stop.b <= jb.t)).toBe(false);
+    release();
+  });
+});

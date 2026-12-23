@@ -296,8 +296,8 @@ export function GlobalStyles() {
       .yyc-md ul, .yyc-md ol { margin: 4px 0 8px; padding-left: 22px; }
       .yyc-md li { margin-bottom: 4px; }
       .yyc-md-h { font-weight: 750; margin: 10px 0 4px; }
-      .yyc-bubble.is-user { background: var(--bubble-user); color: var(--bubble-user-ink); border: 1px solid var(--bubble-user-line); border-radius: 18px 18px 5px 18px; box-shadow: 0 2px 10px -2px rgba(var(--brand-rgb), 0.28); }
-      .yyc-bubble.is-ai { background: ${P.card}; color: ${P.ink}; border: 1px solid ${P.line}; border-left: 3px solid ${P.brand}; border-radius: 4px 16px 16px 16px; box-shadow: ${P.s2}; }
+      .yyc-bubble.is-user { background: var(--bubble-user); color: var(--bubble-user-ink); border: 1px solid var(--bubble-user-line); border-radius: 18px 5px 18px 18px; box-shadow: 0 2px 10px -2px rgba(var(--brand-rgb), 0.28); }
+      .yyc-bubble.is-ai { background: ${P.card}; color: ${P.ink}; border: 1px solid ${P.line}; border-radius: 4px 16px 16px 16px; box-shadow: ${P.s2}; }
       .yyc-bubble.is-refused { background: ${P.wash}; color: ${P.sub}; border: 1px solid ${P.lineDark}; border-left: 3px solid ${P.faint}; font-style: italic; box-shadow: none; }
       .yyc-cites { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 9px; align-items: center; }
       .yyc-ans-note { margin-top: 7px; padding: 7px 10px; border-radius: 8px; background: ${P.goldSoft}; border: 1px solid ${P.gold}; color: ${P.ink}; font-size: 12px; line-height: 1.5; }

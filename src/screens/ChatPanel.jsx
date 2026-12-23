@@ -121,8 +121,18 @@ const COMPOSER_STYLES = `
   .yyc-clear-btn .yyc-clear-ic { display: block; }
   .yyc-clear-btn .yyc-clear-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
+/* "Jump to latest": a round arrow just above the question box, centred, only while the reader is away from the end */
+.yyc-jump { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%); z-index: 3; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; padding: 0; border: 1.5px solid ${P.lineDark}; background: ${P.card}; color: ${P.title}; box-shadow: ${P.s2}; cursor: pointer; animation: yyc-jump-in .18s ease-out; }
+.yyc-jump:hover { border-color: ${P.faint}; }
+.yyc-jump:focus-visible { outline: none; box-shadow: ${P.focus}; }
+.yyc-jump-dot { position: absolute; top: 7px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: ${P.brandFill}; border: 2px solid ${P.card}; box-sizing: content-box; }
+@keyframes yyc-jump-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .yyc-jump { animation: none; } }
 /* the tools sit on a second row wherever the bottom bar shows (up to 899px), so the box matches the layout around it: a thin line between the rows */
 @media (max-width: 899px) {
+  /* the question box stays on screen, just above the bottom bar (or the keyboard), however far the chat has been scrolled */
+  .yyc-chat-wrap { overflow: clip !important; }
+  .yyc-chat-input-wrap { position: sticky !important; bottom: var(--yyc-stick-bottom, 0px); z-index: 20; padding-bottom: 10px !important; box-shadow: 0 -10px 14px -12px rgba(15, 40, 70, .3); }
   .yyc-composer { flex-wrap: wrap; gap: 6px; }
   .yyc-composer .yyc-chat-input { order: 1; flex: 1 1 100%; padding: 6px 6px 8px; }
   /* the first screen on a phone keeps the whole two-row box above the bottom bar */
@@ -217,7 +227,31 @@ export function ChatPanel({ t, lang, index, levers, openPreview, flash, msgs, se
   // Follow the newest message, but ONLY when one is added (or the "thinking" dots come or go). Changing an existing message (opening Sources, rating it) must leave the
   // reading position alone. The chat box itself scrolls, never the whole page.
   const messageCount = msgs.length;
-  useEffect(() => { const box = scrollBoxRef.current; if (box) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" }); }, [messageCount, busy]);
+  const smallLayout = () => !!(window.matchMedia && window.matchMedia("(max-width: 899px)").matches); // up to 899px the whole page scrolls; above it the chat box does
+  const calm = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const scrollToEnd = () => {
+    const behavior = calm() ? "auto" : "smooth";
+    if (smallLayout()) window.scrollTo({ top: document.documentElement.scrollHeight, behavior });
+    else { const box = scrollBoxRef.current; if (box) box.scrollTo({ top: box.scrollHeight, behavior }); }
+  };
+  useEffect(() => { const box = scrollBoxRef.current; if (box) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" }); if (smallLayout() && messageCount > 0) window.scrollTo({ top: document.documentElement.scrollHeight, behavior: calm() ? "auto" : "smooth" });
+  }, [messageCount, busy]);
+
+  // "Jump to latest": shown only while the reader is away from the end of the chat (any screen size)
+  const [showJump, setShowJump] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      const small = smallLayout(); const b = scrollBoxRef.current; const d = document.documentElement;
+      const dist = small ? d.scrollHeight - (window.scrollY + window.innerHeight) : (b ? b.scrollHeight - b.scrollTop - b.clientHeight : 0);
+      setShowJump(messageCount > 0 && dist > (small ? 170 : 120));
+    };
+    const box = scrollBoxRef.current;
+    window.addEventListener("scroll", check, { passive: true }); window.addEventListener("resize", check);
+    if (box) box.addEventListener("scroll", check, { passive: true });
+    const timer = setInterval(check, 500); // an answer being written grows the chat without any scrolling
+    const first = requestAnimationFrame(check);
+    return () => { window.removeEventListener("scroll", check); window.removeEventListener("resize", check); if (box) box.removeEventListener("scroll", check); clearInterval(timer); cancelAnimationFrame(first); };
+  }, [messageCount]);
 
   useEffect(() => {
     if (!index.length) { setSugg(null); return; }
@@ -474,6 +508,21 @@ export function ChatPanel({ t, lang, index, levers, openPreview, flash, msgs, se
     if (mq && mq.addEventListener) mq.addEventListener("change", apply);
     return () => { ro.disconnect(); if (mq && mq.removeEventListener) mq.removeEventListener("change", apply); };
   }, []);
+  const inputWrapRef = useRef(null);
+  useEffect(() => { // on small screens the question box sticks just above the bottom bar, or just above the on-screen keyboard when that is open
+    const wrap = inputWrapRef.current; const nav = document.querySelector(".yyc-botnav");
+    if (!wrap) return undefined;
+    const vv = window.visualViewport;
+    const apply = () => {
+      const navH = nav ? Math.round(nav.getBoundingClientRect().height) : 0;
+      const kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+      wrap.style.setProperty("--yyc-stick-bottom", (kb > 120 ? kb : navH) + "px");
+    };
+    apply();
+    const ro = typeof ResizeObserver !== "undefined" && nav ? new ResizeObserver(apply) : null; if (ro) ro.observe(nav);
+    window.addEventListener("resize", apply); if (vv) { vv.addEventListener("resize", apply); vv.addEventListener("scroll", apply); }
+    return () => { if (ro) ro.disconnect(); window.removeEventListener("resize", apply); if (vv) { vv.removeEventListener("resize", apply); vv.removeEventListener("scroll", apply); } };
+  }, []);
   const headRef = useRef(null);
   const [clearFloats, setClearFloats] = useState(false); // the title has scrolled out of view under the top bar (phones and tablets): the button follows the reader
   useEffect(() => {
@@ -629,7 +678,12 @@ export function ChatPanel({ t, lang, index, levers, openPreview, flash, msgs, se
           )}
         </div>
 
-        <div className="yyc-chat-input-wrap" style={{ position: "relative" }}>
+        <div className="yyc-chat-input-wrap" ref={inputWrapRef} style={{ position: "relative" }}>
+          {showJump && !mention && (
+            <button type="button" className="yyc-jump" onClick={scrollToEnd} aria-label={busy ? t.jumpLatestWriting : t.jumpLatest} title={t.jumpLatest}>
+              <Icon name="chevronDown" size={20} stroke={2.2} />{busy && <span className="yyc-jump-dot" aria-hidden="true" />}
+            </button>
+          )}
           {mention && mentionCands.length > 0 && (
             <div className="yyc-mention-pop">
               {mentionCands.map((d, i) => (
