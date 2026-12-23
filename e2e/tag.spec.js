@@ -64,15 +64,15 @@ for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 667 }]) 
     const company = 'Zentora Foods Sdn Bhd';
     const bodies = await openAsk(page, { ...reply, web: { status: 'ok', company: { asked: company, matched: company, confidence: 'high' }, issue: 'cash flow', snapshot: '', solutions: 'Ideas.', sources: [], queries: [], notes: [] } });
     const label = page.locator('.yyc-carried-row');
-    await page.getByRole('switch', { name: 'Search online' }).click({ force: true });
+    await page.getByRole('switch', { name: 'WebSearch' }).click({ force: true });
     expect((await send(page, bodies, `${company} has a cash flow problem`)).lastCompany).toBeUndefined();
     await expect(label).toContainText('Online research on:');
     await expect(label).toContainText(company);
     expect((await send(page, bodies, 'any government grants?')).lastCompany).toBe(company);
-    await page.getByRole('switch', { name: 'Search online' }).click({ force: true }); // switched off: nothing is carried or shown
+    await page.getByRole('switch', { name: 'WebSearch' }).click({ force: true }); // switched off: nothing is carried or shown
     await expect(label).toHaveCount(0);
     expect((await send(page, bodies, 'and the pricing?')).lastCompany).toBeUndefined();
-    await page.getByRole('switch', { name: 'Search online' }).click({ force: true });
+    await page.getByRole('switch', { name: 'WebSearch' }).click({ force: true });
     const axe = await new AxeBuilder({ page }).include('.yyc-chat-input-wrap').analyze();
     expect(axe.violations.map((v) => v.id)).toEqual([]);
     await page.getByRole('button', { name: `Stop asking about ${company}` }).click();
@@ -90,7 +90,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 667 }]) 
       causes: [{ text: 'Customers pay late', kind: 'reported', sources: [1] }, { text: 'Too much stock', kind: 'typical', sources: [] }],
       sources: [{ n: 1, title: 'News', domain: 'news.example', url: 'https://news.example/a' }] };
     const bodies = await openAsk(page, { ...reply, web });
-    await page.getByRole('switch', { name: 'Search online' }).click({ force: true });
+    await page.getByRole('switch', { name: 'WebSearch' }).click({ force: true });
     await send(page, bodies, `${company} has a cash flow problem`);
     const go = page.getByRole('button', { name: 'Find solutions in our library' });
     await expect(go).toBeDisabled(); // nothing is ticked for the advisor

@@ -88,6 +88,7 @@ export function ThinkingSummary({ t, thinking }) {
           </li>
         ))}
       </ol>
+      {thinking.model && <div className="yyc-think-model">Written by {thinking.model.label}{thinking.model.fellBack ? " (the fallback model, because the main one could not answer)" : ""}</div>}
     </details>
   );
 }

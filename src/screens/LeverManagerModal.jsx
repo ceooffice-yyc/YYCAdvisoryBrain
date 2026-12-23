@@ -18,7 +18,7 @@ const MgrField = ({ label, children, hint }) => (
     {hint && <div style={{ fontSize: 12, lineHeight: 1.5, color: P.sub, marginTop: 5 }}>{hint}</div>}
   </div>
 );
-const MgrFooter = ({ children }) => <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>{children}</div>;
+const MgrFooter = ({ children }) => <div className="yyc-mgr-foot">{children}</div>; // sticks to the bottom of the scrolling part, so Save is always in sight
 const MgrSection = ({ title, children }) => (
   <div style={{ marginTop: 18, paddingTop: 16, borderTop: `1px solid ${P.line}` }}>
     <div style={{ fontSize: 14, fontWeight: 750 }}>{title}</div>
@@ -175,7 +175,7 @@ export function LeverManagerModal({ t, config, setConfig, setConfirm, setAdminLo
 
   return (
     <div className="yyc-modal-backdrop" onClick={() => !busy && onClose()}>
-      <div className="yyc-modal yyc-edit-record-modal" style={{ width: 640, maxWidth: "100%", padding: 24, maxHeight: "90vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
+      <div className="yyc-modal yyc-edit-record-modal yyc-modal-fixed" style={{ width: 640, maxWidth: "100%", padding: 24 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
           <div>
             <div style={{ fontSize: 11, color: P.brandText, fontWeight: 750, letterSpacing: ".08em", textTransform: "uppercase" }}>Admin settings</div>
@@ -183,11 +183,13 @@ export function LeverManagerModal({ t, config, setConfig, setConfirm, setAdminLo
           </div>
           <button className="yyc-icon-btn" onClick={onClose} disabled={busy} title={t.close} aria-label={t.close}><Icon name="close" size={13} /></button>
         </div>
-        <div style={{ display: "flex", gap: 8, margin: "16px 0 4px" }}>
+        {errMsg && <div role="alert" style={{ color: P.redText, fontSize: 12.5, marginTop: 12, fontWeight: 650 }}>{errMsg}</div>}
+        <div style={{ display: "flex", gap: 8, margin: "16px 0 4px", flex: "none" }}>
           {tabBtn("edit", "Edit existing")}
           {tabBtn("create", "Create new")}
         </div>
 
+        <div className="yyc-modal-scroll">
         {tab === "edit" && (<>
           <MgrField label="Lever">
             <select className="yyc-input" aria-label="Category to edit" value={target} onChange={(e) => pick(e.target.value)}>
@@ -212,7 +214,7 @@ export function LeverManagerModal({ t, config, setConfig, setConfirm, setAdminLo
             </>)}
             {isOthers && <div style={{ fontSize: 12, lineHeight: 1.5, color: P.sub, marginTop: 8 }}>"Others" catches every strategy that fits no other lever; its meaning is fixed, its name and sub-categories are editable.</div>}
             <MgrFooter>
-              <button className="yyc-btn-secondary" onClick={resetBuiltin}>Reset to original</button>
+              <button className="yyc-btn-secondary" onClick={() => setConfirm({ title: "Reset to the original lever?", message: "The name, definition and heading words you set for this lever go back to the built-in ones.", confirmLabel: "Reset", onConfirm: resetBuiltin })}>Reset to original</button>
               <button className="yyc-btn-primary" onClick={saveBuiltin}>Save lever</button>
             </MgrFooter>
           </>)}
@@ -229,7 +231,7 @@ export function LeverManagerModal({ t, config, setConfig, setConfirm, setAdminLo
               <MgrFooter>
                 {customSubs.some((c) => c.id === subId)
                   ? <button className="yyc-btn-secondary" onClick={deleteSub}>Delete</button>
-                  : <button className="yyc-btn-secondary" onClick={resetSub}>Reset to original</button>}
+                  : <button className="yyc-btn-secondary" onClick={() => setConfirm({ title: "Reset to the original sub-category?", message: "The name and definition you set for this sub-category go back to the built-in ones.", confirmLabel: "Reset", onConfirm: resetSub })}>Reset to original</button>}
                 <button className="yyc-btn-primary" onClick={saveSub}>Save sub-category</button>
               </MgrFooter>
             </MgrSection>
@@ -262,7 +264,7 @@ export function LeverManagerModal({ t, config, setConfig, setConfirm, setAdminLo
           </>)}
         </>)}
 
-        {errMsg && <div style={{ color: P.redText, fontSize: 12.5, marginTop: 12 }}>{errMsg}</div>}
+        </div>
       </div>
     </div>
   );

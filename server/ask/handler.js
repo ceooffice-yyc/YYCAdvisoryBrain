@@ -13,6 +13,8 @@
 import { authenticate } from '../auth.js';
 import { dbConfigured, getClient } from '../db.js';
 import { makeLlm, LlmError } from './llm.js';
+import { modelById } from './models.js';
+import { loadCatalog, resolveChoice, finder } from './catalog.js';
 import { runAsk, AskError, formatHistory } from './pipeline.js';
 import { withTrace, setTraceUser, observeRetrieval } from '../trace.js';
 import { isMore, quickKind } from './quick.js';
@@ -45,6 +47,7 @@ export function clientResult(r, rec = {}, web = null) {
     kind: r.kind, answerable: r.answerable, text: r.text,
     ...(r.marked ? { marked: r.marked } : {}), citations: r.citations, evidence: r.evidence, closest: r.closest, retrieved: r.retrieved,
     unsupportedFigures: r.unsupportedFigures, uncited: r.uncited, notes: r.notes,
+    ...(r.model ? { model: r.model } : {}), // which AI wrote it: { id, label, fellBack }
     ...(r.steps && r.steps.length ? { steps: r.steps } : {}),
     ...(r.named && r.named.length ? { named: r.named } : {}),
     ...(r.followups && r.followups.length ? { followups: r.followups } : {}),
@@ -134,7 +137,13 @@ async function answerAsk(req, opts) {
   if (wait) return json(429, { error: `You are asking very quickly. Please wait ${wait}s.`, kind: 'user_rate', waitSec: wait }, { 'Retry-After': String(wait) });
 
   const sb = opts.sb || getClient(env);
-  const llm = opts.llm || makeLlm({ env });
+  // the model is chosen ONCE per message, here: a change an admin saves while this answer is being written only reaches the next message
+  // (the list of models and the person's wish are read here too: the model wanted comes with the message, and is used only if it is in the list, switched on and set up)
+  let cat = null;
+  if (!opts.llm) { try { cat = await (opts.loadCatalog || loadCatalog)(sb); } catch (e) { console.error('model list unreadable, using the built-in list:', e && e.message); } }
+  const choice = cat ? resolveChoice(cat, typeof body.model === 'string' ? body.model : null, env) : undefined; // undefined -> the built-in default
+  const llm = opts.llm || makeLlm({ env, choice, ...(cat ? { catalog: cat.models } : {}), ...(opts.llmOptions || {}) });
+  const findModel = finder(cat ? cat.models : []);
   const deps = { ...(opts.makeDeps || makeServerDeps)(sb, env, llm), onStep: opts.onStep, onDraft: opts.onDraft, onRetrieval: (s) => observeRetrieval(s) };
 
   // Online research (only when the person switched it on): it starts now and runs while the library answer is written.
@@ -163,6 +172,13 @@ async function answerAsk(req, opts) {
       if (result.kind !== 'web') result.steps = [...(result.steps || []), onlineStep];
       opts.onStep?.({ ...onlineStep, state: 'done' });
       await logEvent(sb, user.email, 'web_search', f.asked || null, { issue: web.issue || null, status: web.status, sources: (web.sources || []).length, model: web.model || null, ms: web.ms || null });
+    }
+    // which model wrote this answer (and whether the fallback had to): on the trace for the ask log, and a short form for the details panel
+    const modelInfo = typeof llm.info === 'function' ? llm.info() : null;
+    if (modelInfo && modelInfo.used.length && result.kind !== 'web') {
+      const last = findModel(modelInfo.used[modelInfo.used.length - 1]) || modelById(modelInfo.used[modelInfo.used.length - 1]);
+      if (result.trace) result.trace = { ...result.trace, model: modelInfo };
+      if (last && (result.kind === 'answer' || result.kind === 'library')) result.model = { id: last.id, label: last.label, fellBack: modelInfo.fellBack };
     }
     if (web && web.status && result.trace) result.trace = { ...result.trace, web: { status: web.status, company: web.company && web.company.asked, sources: (web.sources || []).length, model: web.model } };
     const rec = result.kind === 'greeting' || webOnly ? {} : await recordAsk(sb, env, user, question, result, null, now, body.regenerate === true); // a "hello" is not worth a row

@@ -354,6 +354,12 @@ export function makeRemoteDb(storage) {
     async requestsList() { const out = await call("requests_list"); return { requests: out.requests || [], schemaMissing: !!out.schemaMissing }; },
     async requestsRejectAll() { return call("requests_reject_all"); },
     async requestDecide(id, decision, role, mode) { return call("request_decide", { id, decision, role, mode }); },
+    // the AI models of Ask the Brain: everyone picks one; an admin keeps the list
+    async aiModelGet() { return call("ai_model_get"); },
+    async aiModelPrefSet(model) { return call("ai_model_pref_set", { model: model || null }); },
+    async aiModelAdminGet() { return call("ai_model_admin_get"); },
+    async aiModelTest(what) { return call("ai_model_test", what); }, // { id } for a saved model, or { provider, model } for one being added
+    async aiModelSave(list) { return call("ai_model_save", list); }, // { models, recommended, fallback }
     async accountEvents() { const out = await call("account_events", { limit: 1000 }); return { events: out.events || [], retentionDays: Number(out.retentionDays) || 0 }; },
   };
 

@@ -65,6 +65,15 @@ export default function App() {
   // a tab the person may not use (an address typed or shared by someone with more access) shows the Knowledge Base instead
   const tab = (!canEdit && tabRaw === "gap") || (!isAdmin && tabRaw === "users") || (isGuest && tabRaw === "chat") ? "kb" : tabRaw;
   useEffect(() => { window.scrollTo(0, 0); }, [tab]); // a newly opened tab starts at its top, not where the last one was scrolled to
+  useEffect(() => { // the page keeps exactly the bottom bar's height (plus a little air) free under its content, whatever size the bar has on this screen
+    const nav = document.querySelector(".yyc-botnav"); const root = document.documentElement;
+    if (!nav) return undefined;
+    const apply = () => { const h = getComputedStyle(nav).display === "none" ? 0 : Math.round(nav.getBoundingClientRect().height); root.style.setProperty("--yyc-botnav-h", h + "px"); };
+    apply();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(apply) : null; if (ro) ro.observe(nav);
+    window.addEventListener("resize", apply);
+    return () => { if (ro) ro.disconnect(); window.removeEventListener("resize", apply); };
+  }, [tab]);
   const [toasts, setToasts] = useState([]); // up to 3, oldest first: { id, msg, kind: "ok" | "error", leaving }
   const toastTimers = useRef(new Map());
   const toastSeq = useRef(0);
@@ -449,8 +458,10 @@ export default function App() {
                       index={index}
                       levers={levers}
                       openPreview={openPreview}
+                      flash={flash}
                       msgs={chatMsgs}
                       setMsgs={setChatMsgs}
+                      setConfirm={setConfirm}
                     />
                   )}
                   {tab === "explorer" && (

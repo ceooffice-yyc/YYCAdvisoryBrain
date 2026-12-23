@@ -12,7 +12,7 @@ const ACTION_LABEL = {
   role: "Changed a role", name: "Changed a name", disable: "Disabled an account", enable: "Enabled an account", reset: "Sent a password reset", temp_password: "Set a temporary password", password_changed: "Chose a new password",
   doc_create: "Added a material", doc_edit: "Edited a material", doc_import: "Imported materials", doc_delete: "Deleted a material", doc_restore: "Restored a material",
   record_edit: "Edited a strategy", record_delete: "Deleted a strategy", record_restore: "Restored a strategy",
-  web_search: "Searched online", levers_change: "Changed lever settings", levers_merge: "Merged lever settings", recategorize: "Moved strategies to another category", gap_clear: "Cleared the gap log", index_repair: "Repaired the search index",
+  web_search: "Searched online", ai_model_change: "Changed the AI model", levers_change: "Changed lever settings", levers_merge: "Merged lever settings", recategorize: "Moved strategies to another category", gap_clear: "Cleared the gap log", index_repair: "Repaired the search index",
 };
 // how each action is coloured: removing things is red, adding or bringing things back is green, the rest is plain
 const DANGER = new Set(["doc_delete", "record_delete", "disable", "reject", "reject_all", "gap_clear"]);
@@ -21,7 +21,7 @@ const toneOf = (a) => (DANGER.has(a) ? "danger" : GOOD.has(a) ? "good" : "plain"
 const ACTION_ICON = {
   request: "mail", invite: "mail", create: "plus", approve: "checkCircle", reject: "ban", reject_all: "ban", role: "user", name: "pencil", disable: "ban", enable: "checkCircle", reset: "mail", temp_password: "key", password_changed: "key",
   doc_create: "plus", doc_edit: "pencil", doc_import: "upload", doc_delete: "trash", doc_restore: "undo", record_edit: "pencil", record_delete: "trash", record_restore: "undo",
-  web_search: "globe", levers_change: "sliders", levers_merge: "sliders", recategorize: "tag", gap_clear: "trash", index_repair: "spark",
+  web_search: "globe", ai_model_change: "sliders", levers_change: "sliders", levers_merge: "sliders", recategorize: "tag", gap_clear: "trash", index_repair: "spark",
 };
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -38,6 +38,7 @@ function trailDetail(e) {
     case "record_delete": return d.count > 1 ? `${plural(d.count, "strategy", "strategies")} removed from ${t}` : (d.doc_title ? `${t} (in ${d.doc_title})` : t);
     case "record_edit": case "record_restore": return d.doc_title ? `${t} (in ${d.doc_title})` : t;
     case "levers_change": case "levers_merge": return `${d.added || 0} added, ${d.removed || 0} removed`;
+    case "ai_model_change": return `Recommended ${d.from || "?"} to ${d.to || "?"}${d.fallback_to ? `, fallback ${d.fallback_to}` : ", no fallback"}${Array.isArray(d.changes) && d.changes.length ? `; ${d.changes.join(", ")}` : ""}`;
     case "gap_clear": return "All logged questions";
     case "index_repair": return `${plural(d.fixed || 0, "material", "materials")} repaired${d.failed ? `, ${d.failed} could not be` : ""}`;
     case "web_search": return [t || "no company named", d.issue ? `(${d.issue})` : "", d.status && d.status !== "ok" ? `- ${d.status}` : ""].filter(Boolean).join(" "); // what was sent online: the company and the issue, never the question

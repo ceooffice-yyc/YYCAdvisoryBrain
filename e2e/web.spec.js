@@ -26,7 +26,7 @@ async function openAsk(page) {
   await expect(page.getByPlaceholder(/Ask anything/)).toBeVisible({ timeout: 15_000 });
 }
 const send = async (page, q) => { await page.getByPlaceholder(/Ask anything/).fill(q); await page.getByRole('button', { name: 'Ask', exact: true }).click(); };
-const switchOf = (page) => page.getByRole('switch', { name: 'Search online' });
+const switchOf = (page) => page.getByRole('switch', { name: 'WebSearch' });
 /* answers /api/ask with whatever `reply(body)` returns, and records every request body */
 async function fakeAsk(page, reply, delayMs = 0) {
   const bodies = [];
@@ -66,6 +66,7 @@ test('WEB-01 the switch is off by default, keyboard operable, remembered, and di
   await signedInAs(off, { web: false });
   await openAsk(off);
   await expect(switchOf(off)).toBeDisabled();
+  await switchOf(off).hover(); // the reason is in the hover / focus description
   await expect(off.getByText('Online research is not switched on for this server')).toBeVisible();
   await ctx2.close();
 
@@ -75,6 +76,7 @@ test('WEB-01 the switch is off by default, keyboard operable, remembered, and di
   await seed(local);
   await openAsk(local);
   await expect(switchOf(local)).toBeDisabled();
+  await switchOf(local).hover();
   await expect(local.getByText('Online research needs the shared server')).toBeVisible();
   await ctx3.close();
 });
@@ -286,7 +288,8 @@ for (const [w, h] of [[375, 667], [1280, 800]]) {
     const again = bar.getByRole('button', { name: 'Regenerate answer' });
     for (const b of [copy, again, up, down, sources]) await expect(b).toBeVisible();
     const tops = await Promise.all([copy, again, up, down, sources].map((b) => b.evaluate((e) => Math.round(e.getBoundingClientRect().top))));
-    expect(Math.max(...tops) - Math.min(...tops), 'all five sit on one row').toBeLessThanOrEqual(6);
+    // up to 640 px the toolbar starts where the bubble starts (like every line under the answer), so on the narrowest phones it may take a second row
+    expect(Math.max(...tops) - Math.min(...tops), w <= 640 ? 'at most two rows' : 'all five sit on one row').toBeLessThanOrEqual(w <= 640 ? 52 : 6);
     if (w >= 900) { await expect(sources).toContainText('2 library'); await expect(sources).toContainText('2 online'); } // a phone shows the total instead, so the four buttons fit on one row
     else await expect(sources).toContainText('4');
     await expect(sources).toHaveAttribute('aria-expanded', 'false');

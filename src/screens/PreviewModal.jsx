@@ -40,7 +40,7 @@ export function PreviewModal({ t, lang, data, levers, onClose }) {
 
   return (
     <div className="yyc-modal-backdrop yyc-backdrop-full" onClick={onClose}>
-      <div className="yyc-modal yyc-modal-sheet" style={{ width: 840, maxWidth: "100%" }} onClick={(e) => e.stopPropagation()}>
+      <div className="yyc-modal yyc-modal-sheet yyc-modal-fixed" style={{ width: 840, maxWidth: "100%" }} onClick={(e) => e.stopPropagation()}>
         <div className="yyc-modal-head yyc-preview-head">
           <div className="yyc-preview-title">
             <div className="yyc-preview-h">{doc.title}</div>
