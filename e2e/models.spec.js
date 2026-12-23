@@ -606,3 +606,33 @@ test.describe('sticky question box and jump to latest', () => {
     release();
   });
 });
+
+/* ------------------------------------------------------------------ under an answer: one left edge; and no extra band above the bottom bar */
+test.describe('answer layout', () => {
+  for (const [w, h] of [[320, 640], [375, 700], [768, 1024], [1280, 800]]) {
+    test(`ANS-LAYOUT at ${w} px the toolbar, "How this answer was made" and the disclaimer start where the bubble starts${w <= 899 ? ', and only 12px separates the card from the bottom bar' : ''}`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await seed(page);
+      await signedInAs(page, { admin: false, role: 'viewer' });
+      await fakeModels(page);
+      await page.route('**/api/ask', (route) => route.fulfill({ json: { kind: 'answer', answerable: true, logId: 'l1', text: 'Prices rose.', citations: [{ doc_id: 'd1', doc_title: 'Acme Bakery', section: 'Pricing', claim: 'Charge for delivery' }], evidence: [{ doc_id: 'd1', doc_title: 'Acme Bakery', section: 'Pricing', relevance: 82, passage: 'The bakery added a small delivery fee.' }], retrieved: [{ id: 'd1', title: 'Acme Bakery' }], model: { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', fellBack: false }, steps: [{ id: 'write', ms: 900, info: { passages: 1, records: 0 } }] } }));
+      await openAsk(page);
+      await ask(page);
+      await page.waitForTimeout(500);
+      const left = (sel) => page.locator(sel).first().evaluate((e) => Math.round(e.getBoundingClientRect().left));
+      const bubble = await left('.yyc-bubble.is-ai');
+      expect(Math.abs((await left('.yyc-msg-actions')) - bubble)).toBeLessThanOrEqual(1);
+      expect(Math.abs((await left('.yyc-think')) - bubble)).toBeLessThanOrEqual(1);
+      expect(Math.abs((await left('.yyc-ai-note')) - bubble)).toBeLessThanOrEqual(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+      if (w <= 899) {
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await page.waitForTimeout(500);
+        const nav = await box(page.locator('.yyc-botnav'));
+        const card = await box(page.locator('.yyc-chat-wrap'));
+        expect(Math.round(nav.t - card.b)).toBeGreaterThanOrEqual(10);
+        expect(Math.round(nav.t - card.b)).toBeLessThanOrEqual(14);
+      }
+    });
+  }
+});

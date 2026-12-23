@@ -288,7 +288,8 @@ for (const [w, h] of [[375, 667], [1280, 800]]) {
     const again = bar.getByRole('button', { name: 'Regenerate answer' });
     for (const b of [copy, again, up, down, sources]) await expect(b).toBeVisible();
     const tops = await Promise.all([copy, again, up, down, sources].map((b) => b.evaluate((e) => Math.round(e.getBoundingClientRect().top))));
-    expect(Math.max(...tops) - Math.min(...tops), 'all five sit on one row').toBeLessThanOrEqual(6);
+    // up to 640 px the toolbar starts where the bubble starts (like every line under the answer), so on the narrowest phones it may take a second row
+    expect(Math.max(...tops) - Math.min(...tops), w <= 640 ? 'at most two rows' : 'all five sit on one row').toBeLessThanOrEqual(w <= 640 ? 52 : 6);
     if (w >= 900) { await expect(sources).toContainText('2 library'); await expect(sources).toContainText('2 online'); } // a phone shows the total instead, so the four buttons fit on one row
     else await expect(sources).toContainText('4');
     await expect(sources).toHaveAttribute('aria-expanded', 'false');

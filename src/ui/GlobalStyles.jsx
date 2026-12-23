@@ -79,7 +79,7 @@ export function GlobalStyles() {
       .yyc-content { flex: 1; padding: 26px 28px; max-width: 1360px; width: 100%; margin: 0 auto; }
       .yyc-fade { animation: yycFadeUp .3s ease-out; } /* replays whenever a hidden panel is shown again (display none → block) */
       @media (min-width: 900px) { .yyc-content { padding: 20px 28px; } }
-      @media (max-width: 899px) { .yyc-content { padding: 12px 12px 90px; } }
+      @media (max-width: 899px) { .yyc-content { padding: 12px 12px calc(var(--yyc-botnav-h, 64px) + 12px); } } /* the bottom bar's own height + 12px of air (it was a fixed 90px, which left an empty band) */
       @keyframes yycFadeUp { from { transform: translateY(8px); } to { transform: translateY(0); } }
       @keyframes yycPopIn { from { transform: scale(.97); } to { transform: scale(1); } }
       @keyframes yycFade { from { opacity: 0; } to { opacity: 1; } }
@@ -676,7 +676,7 @@ export function GlobalStyles() {
       .yyc-src-list a { color: ${P.brandText}; text-decoration: underline; }
       .yyc-web-queries { margin-top: 8px; font-size: 11.5px; color: ${P.sub}; overflow-wrap: anywhere; }
       @media (max-width: 899px) { .yyc-tb-btn { width: 44px; height: 44px; } .yyc-src-btn { min-height: 44px; } .yyc-msg-actions .yyc-chip-btn { min-width: 44px; justify-content: center; } }
-      @media (max-width: 640px) { .yyc-msg-actions { margin-left: -42px; } /* five buttons: the toolbar uses the full width, under the avatar too */
+      @media (max-width: 640px) { .yyc-msg-row:not(.is-user) > .yyc-msg-col { max-width: 100% !important; min-width: 0; } /* an answer may use the whole width beside the avatar, so its toolbar (five buttons) has room and starts where the bubble starts */
       .yyc-msg-actions .yyc-copy-label { display: none; } .yyc-msg-actions .yyc-chip-btn { padding: 6px 12px; } .yyc-src-counts { display: none; } .yyc-src-total { display: inline; } .yyc-msg-actions { gap: 4px; } .yyc-msg-actions .yyc-src-btn { gap: 4px; padding: 6px 8px; } }
       .yyc-chip-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 13px; border-radius: 999px; border: 1px solid ${P.lineDark}; background: ${P.card}; color: ${P.sub}; font-family: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; }
       .yyc-chip-btn:hover { background: ${P.wash}; border-color: ${P.ink}; color: ${P.ink}; }

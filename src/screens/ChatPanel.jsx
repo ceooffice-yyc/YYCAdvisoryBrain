@@ -603,7 +603,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, flash, msgs, se
                   <div className={`yyc-avatar is-ai ${m.refused ? "is-refused" : ""}`}><BrandMark size={32} /></div>
                 )}
                 {m.role === "user" && i === lastAsked && !busy && <button type="button" className="yyc-turn-side" title={t.editAsk} aria-label={t.editAsk} onClick={editLast}><Icon name="pencil" size={15} /></button>}
-                <div style={{ maxWidth: "82%", textAlign: m.role === "user" ? "right" : undefined }}>
+                <div className="yyc-msg-col" style={{ maxWidth: "82%", textAlign: m.role === "user" ? "right" : undefined }}>
                   {(m.role === "user" || m.refused || m.text) && (
                   <div className={`yyc-bubble ${m.role === "user" ? "is-user" : m.refused ? "is-refused" : "is-ai"}`}>
                     {m.role === "ai" && !m.refused ? <MarkdownLite text={m.marked || m.text} cites={m.citations} evidence={m.evidence} onCite={openPreview} /> : m.text}
