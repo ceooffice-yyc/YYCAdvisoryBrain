@@ -24,8 +24,8 @@ export function ConfirmModal({ message, title, details, confirmLabel = "Confirm"
           </div>
         </div>
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-          <button className="yyc-btn-secondary" onClick={onCancel}>{cancelLabel}</button>
-          <button className={danger ? "yyc-btn-danger" : "yyc-btn-primary"} onClick={onConfirm} autoFocus>{danger && <Icon name="alert" size={14} />}{confirmLabel}</button>
+          <button className="yyc-btn-secondary" onClick={onCancel} autoFocus={danger}>{cancelLabel}</button>
+          <button className={danger ? "yyc-btn-danger" : "yyc-btn-primary"} onClick={onConfirm} autoFocus={!danger}>{danger && <Icon name="alert" size={14} />}{confirmLabel}</button>
         </div>
       </div>
     </div>

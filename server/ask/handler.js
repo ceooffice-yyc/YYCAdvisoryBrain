@@ -13,7 +13,8 @@
 import { authenticate } from '../auth.js';
 import { dbConfigured, getClient } from '../db.js';
 import { makeLlm, LlmError } from './llm.js';
-import { loadChoice, modelById } from './models.js';
+import { modelById } from './models.js';
+import { loadCatalog, resolveChoice, finder } from './catalog.js';
 import { runAsk, AskError, formatHistory } from './pipeline.js';
 import { withTrace, setTraceUser, observeRetrieval } from '../trace.js';
 import { isMore, quickKind } from './quick.js';
@@ -137,7 +138,12 @@ async function answerAsk(req, opts) {
 
   const sb = opts.sb || getClient(env);
   // the model is chosen ONCE per message, here: a change an admin saves while this answer is being written only reaches the next message
-  const llm = opts.llm || makeLlm({ env, choice: await (opts.loadChoice || loadChoice)(sb), ...(opts.llmOptions || {}) });
+  // (the list of models and the person's wish are read here too: the model wanted comes with the message, and is used only if it is in the list, switched on and set up)
+  let cat = null;
+  if (!opts.llm) { try { cat = await (opts.loadCatalog || loadCatalog)(sb); } catch (e) { console.error('model list unreadable, using the built-in list:', e && e.message); } }
+  const choice = cat ? resolveChoice(cat, typeof body.model === 'string' ? body.model : null, env) : undefined; // undefined -> the built-in default
+  const llm = opts.llm || makeLlm({ env, choice, ...(cat ? { catalog: cat.models } : {}), ...(opts.llmOptions || {}) });
+  const findModel = finder(cat ? cat.models : []);
   const deps = { ...(opts.makeDeps || makeServerDeps)(sb, env, llm), onStep: opts.onStep, onDraft: opts.onDraft, onRetrieval: (s) => observeRetrieval(s) };
 
   // Online research (only when the person switched it on): it starts now and runs while the library answer is written.
@@ -170,7 +176,7 @@ async function answerAsk(req, opts) {
     // which model wrote this answer (and whether the fallback had to): on the trace for the ask log, and a short form for the details panel
     const modelInfo = typeof llm.info === 'function' ? llm.info() : null;
     if (modelInfo && modelInfo.used.length && result.kind !== 'web') {
-      const last = modelById(modelInfo.used[modelInfo.used.length - 1]);
+      const last = findModel(modelInfo.used[modelInfo.used.length - 1]) || modelById(modelInfo.used[modelInfo.used.length - 1]);
       if (result.trace) result.trace = { ...result.trace, model: modelInfo };
       if (last && (result.kind === 'answer' || result.kind === 'library')) result.model = { id: last.id, label: last.label, fellBack: modelInfo.fellBack };
     }

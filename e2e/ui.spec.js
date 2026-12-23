@@ -254,7 +254,7 @@ test('UI-04 phone 375x667: the signed-in Users screen has no sideways scroll and
 });
 
 for (const [w, h] of [[375, 667], [320, 568]]) {
-  test(`UI-04 phone ${w}x${h}: the Ask box takes the width and the Ask button is a round, tappable send arrow beside it`, async ({ browser }) => {
+  test(`UI-04 phone ${w}x${h}: the Ask box takes the width and the Ask button is a round, tappable send arrow in the row under it, at the right`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
     await seed(page); await page.goto('/');
@@ -265,7 +265,7 @@ for (const [w, h] of [[375, 667], [320, 568]]) {
     await box.fill('How did the bakery handle delivery fees?');
     const btn = page.getByRole('button', { name: 'Ask', exact: true });
     await expect(btn).toBeEnabled();
-    const g = await page.evaluate(() => { const i = document.querySelector('.yyc-chat-input').getBoundingClientRect(); const b = document.querySelector('.yyc-send').getBoundingClientRect(); const wrap = document.querySelector('.yyc-chat-input-wrap').getBoundingClientRect(); return { iw: i.width, bw: b.width, bh: b.height, sameRow: Math.abs((i.top + i.height / 2) - (b.top + b.height / 2)) < 4, inside: b.right <= wrap.right && i.left >= wrap.left, label: document.querySelector('.yyc-send .yyc-btn-label').getBoundingClientRect().width }; });
+    const g = await page.evaluate(() => { const i = document.querySelector('.yyc-chat-input').getBoundingClientRect(); const b = document.querySelector('.yyc-send').getBoundingClientRect(); const wrap = document.querySelector('.yyc-chat-input-wrap').getBoundingClientRect(); return { iw: i.width, bw: b.width, bh: b.height, sameRow: b.top >= i.bottom - 2 && b.right <= wrap.right, inside: b.right <= wrap.right && i.left >= wrap.left, label: document.querySelector('.yyc-send .yyc-btn-label').getBoundingClientRect().width }; });
     expect(g.bw).toBeGreaterThanOrEqual(44); expect(g.bh).toBeGreaterThanOrEqual(44); expect(Math.abs(g.bw - g.bh)).toBeLessThanOrEqual(1); // round
     expect(g.sameRow).toBe(true); expect(g.inside).toBe(true); expect(g.iw).toBeGreaterThan(w * 0.6); expect(g.label).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);

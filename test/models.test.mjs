@@ -1,5 +1,6 @@
 // The AI model of Ask the Brain: the fixed list, the saved choice, how one message uses it, the fallback, Gemini's error answers, and the admin Test.
 import test from 'node:test';
+import { normalizeCatalog } from '../server/ask/catalog.js';
 import assert from 'node:assert/strict';
 import { MODELS, DEFAULT_CHOICE, normalizeChoice, loadChoice, saveChoice, describeChoice, providerReady, SettingError } from '../server/ask/models.js';
 import { makeLlm, LlmError } from '../server/ask/llm.js';
@@ -173,7 +174,7 @@ test('MDL-09/11/13: the Ask handler reads the choice for each message, uses it f
     env: { SUPABASE_URL: 'u', SUPABASE_SERVICE_ROLE_KEY: 's', GROQ_API_KEY: 'k', GEMINI_API_KEY: 'g' }, now: Date.now,
     sb: { from: () => ({ insert: () => ({ select: () => ({ single: async () => ({ data: { id: 'log1' } }) }) }) }) },
     authenticate: async () => ({ ok: true, user: { id: 'u1', email: 'a@b' } }), makeDeps,
-    loadChoice: async () => { loads.push(choice); return choice; },
+    loadCatalog: async () => { loads.push(choice); return normalizeCatalog({ recommended: choice.primary, fallback: choice.fallback }); },
     llmOptions: { keys: ['k'], budget: noBudget, log() {}, forward, sleep: async () => {} },
   });
   const a = await ask({ primary: 'qwen3.8-27b', fallback: null });

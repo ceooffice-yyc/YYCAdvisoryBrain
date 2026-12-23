@@ -12,6 +12,7 @@ import { forwardToGroq, loadGroqKeys } from '../groqProxy.js';
 import { LlmError } from './llmError.js';
 import { geminiCall } from './gemini.js';
 import { normalizeChoice, modelById, geminiKey } from './models.js';
+import { finder } from './catalog.js';
 
 export { LlmError };
 export const GROQ_MODEL = 'openai/gpt-oss-120b';
@@ -65,10 +66,12 @@ const retryHint = (msg) => {
 
 /* choice: { primary, fallback } model ids (see server/ask/models.js); none means gpt-oss-120b alone. The choice is fixed for the life of this client, which is one
    message: a setting changed while an answer is being written only reaches the next message. */
-export function makeLlm({ env = process.env, forward = forwardToGroq, budget, keys, log = console.error, sleep = realSleep, choice, gemini = geminiCall, fetchImpl } = {}) {
-  const picked = normalizeChoice(choice);
-  const primary = modelById(picked.primary);
-  const fallback = picked.fallback ? modelById(picked.fallback) : null;
+export function makeLlm({ env = process.env, forward = forwardToGroq, budget, keys, log = console.error, sleep = realSleep, choice, catalog, gemini = geminiCall, fetchImpl } = {}) {
+  // catalog: the admin's list of models ([{ id, provider, model, label }]); without it the three built-in models are the list
+  const find = Array.isArray(catalog) ? ((fromList) => (id) => fromList(id) || modelById(id))(finder(catalog)) : modelById;
+  const picked = normalizeChoice(choice, find);
+  const primary = find(picked.primary) || modelById('gpt-oss-120b');
+  const fallback = picked.fallback ? find(picked.fallback) : null;
   const groqKeys = keys || loadGroqKeys(env);
   const shared = budget || makeBudget({ limit: PER_KEY_TPM * Math.max(1, groqKeys.length) });
 

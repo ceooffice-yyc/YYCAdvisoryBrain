@@ -31,10 +31,10 @@ export function providerReady(entry, env = process.env) {
 }
 
 /* Whatever was stored -> a choice that is valid today: unknown ids fall back to the default, and a fallback equal to the primary is dropped. */
-export function normalizeChoice(value) {
+export function normalizeChoice(value, find = modelById) {
   const v = value && typeof value === 'object' ? value : {};
-  const primary = modelById(v.primary) ? v.primary : DEFAULT_CHOICE.primary;
-  const fallback = modelById(v.fallback) && v.fallback !== primary ? v.fallback : null;
+  const primary = find(v.primary) ? v.primary : DEFAULT_CHOICE.primary;
+  const fallback = find(v.fallback) && v.fallback !== primary ? v.fallback : null;
   return { primary, fallback };
 }
 

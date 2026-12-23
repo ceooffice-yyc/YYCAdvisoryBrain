@@ -23,8 +23,137 @@ import { MarkdownLite } from "../ui/MarkdownLite.jsx";
 import { WebResearch } from "./WebResearch.jsx";
 import { SourcesPanel } from "./SourcesPanel.jsx";
 import { ModelPicker } from "./ModelPicker.jsx";
+import { useModels } from "../lib/useModels.js";
 
-/* The "Search online" switch is remembered per person in this browser (off until they switch it on). */
+/* the question box, WebSearch and the model picker have their own styles here (this screen is downloaded on demand, so the first page does not carry them) */
+const COMPOSER_STYLES = `
+/* Ask the Brain's question box: WebSearch | question | model chip | Ask. On a phone it is two rows: the question, a thin line, then the tools. */
+.yyc-chat-head-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.yyc-composer { flex: 1 1 100%; box-sizing: border-box; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 7px; border: 1.5px solid ${P.lineDark}; border-radius: 22px; background: ${P.card}; box-shadow: ${P.s1}; position: relative; transition: border-color .15s, box-shadow .15s; }
+.yyc-composer:focus-within { border-color: ${P.title}; box-shadow: ${P.focus}; }
+.yyc-composer .yyc-chat-input, .yyc-composer .yyc-chat-input:focus { border: 0; background: transparent; box-shadow: none; padding: 8px 6px; border-radius: 8px; flex: 1 1 0; min-width: 0; }
+.yyc-cmp-vr { flex: none; width: 1px; align-self: stretch; margin: 6px 0; background: ${P.lineDark}; }
+.yyc-cmp-hr { display: none; }
+.yyc-composer .yyc-send.yyc-btn-primary { background: ${P.brandFill}; border-radius: 14px; }
+.yyc-composer .yyc-send.yyc-btn-primary:disabled { background: ${P.faint}; }
+.yyc-web-note { display: flex; align-items: center; gap: 6px; margin: 0 4px; font-size: 12.5px; line-height: 1.4; color: ${P.sub}; flex: 1 1 100%; }
+@media (min-width: 600px) { .yyc-web-note { display: none; } }
+/* WebSearch: an icon pill. On: darker border and text and the small switch slides over; the width never changes. The description shows on hover or focus. */
+.yyc-wsw { position: relative; display: inline-flex; flex: none; }
+.yyc-ws { --ws-bg: ${P.card}; display: inline-flex; align-items: center; gap: 9px; min-height: 42px; padding: 0 12px 0 11px; border-radius: 999px; border: 1.5px solid ${P.lineDark}; background: ${P.card}; color: ${P.sub}; font-family: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.yyc-ws svg { flex: none; }
+.yyc-ws .yyc-ws-lens { fill: var(--ws-bg); }
+.yyc-ws:hover { border-color: ${P.faint}; color: ${P.ink}; }
+.yyc-ws[aria-checked="true"] { --ws-bg: ${P.wash}; background: ${P.wash}; border-color: ${P.title}; color: ${P.title}; }
+.yyc-ws:focus-visible { outline: none; box-shadow: ${P.focus}; }
+.yyc-ws[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.yyc-ws-mini { position: relative; flex: none; width: 24px; height: 15px; border-radius: 99px; background: ${P.lineDark}; transition: background .15s; }
+.yyc-ws-mini::after { content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: ${P.card}; transition: transform .15s; }
+.yyc-ws[aria-checked="true"] .yyc-ws-mini { background: ${P.title}; }
+.yyc-ws[aria-checked="true"] .yyc-ws-mini::after { transform: translateX(9px); }
+.yyc-ws-tip { position: absolute; z-index: 60; bottom: calc(100% + 10px); left: 0; box-sizing: border-box; width: 250px; max-width: 80vw; padding: 9px 12px; border-radius: 12px; background: ${P.title}; color: ${P.card}; font-size: 12.5px; line-height: 1.45; font-weight: 500; box-shadow: ${P.s3}; opacity: 0; visibility: hidden; transform: translateY(4px); transition: opacity .15s, transform .15s, visibility .15s; pointer-events: none; }
+.yyc-ws-tip::after { content: ""; position: absolute; top: 100%; left: 22px; border: 6px solid transparent; border-top-color: ${P.title}; }
+.yyc-wsw:hover .yyc-ws-tip, .yyc-wsw:focus-within .yyc-ws-tip { opacity: 1; visibility: visible; transform: none; }
+.yyc-ws-tip.is-hidden { opacity: 0 !important; visibility: hidden !important; }
+/* the AI model chip, and its list (a popover above the chip, or a bottom sheet on a phone) */
+.yyc-mp { position: relative; flex: none; }
+.yyc-mp-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; max-width: 100%; padding: 4px 10px 4px 12px; border-radius: 999px; border: 1.5px solid ${P.lineDark}; background: ${P.card}; color: ${P.sub}; font-family: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
+.yyc-mp-chip > svg { color: ${P.title}; }
+.yyc-mp-chip:hover { border-color: ${P.faint}; color: ${P.ink}; }
+.yyc-mp-chip[aria-expanded="true"] { border-color: ${P.title}; color: ${P.title}; background: ${P.wash}; }
+.yyc-mp-chip:focus-visible { outline: none; box-shadow: ${P.focus}; }
+.yyc-mp-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yyc-mp-chev { display: inline-flex; color: ${P.sub}; transition: transform .2s; }
+.yyc-mp-chip[aria-expanded="true"] .yyc-mp-chev { transform: rotate(180deg); }
+.yyc-mp-pop { position: absolute; z-index: 45; right: 0; bottom: calc(100% + 12px); width: 430px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 12px 12px 10px; border-radius: 18px; background: ${P.card}; border: 1px solid ${P.lineDark}; box-shadow: ${P.s3}; text-align: left; animation: yycFadeUp .14s ease-out; }
+.yyc-mp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 8px; }
+.yyc-mp-title { font-size: 14.5px; font-weight: 800; color: ${P.title}; }
+.yyc-mp-sub { font-size: 12px; color: ${P.sub}; margin-top: 1px; }
+.yyc-mp-list { display: flex; flex-direction: column; gap: 6px; padding: 3px; max-height: min(52vh, 420px); overflow-y: auto; overscroll-behavior: contain; }
+.yyc-mp-opt { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 14px; border: 1.5px solid transparent; background: transparent; color: ${P.ink}; font-family: inherit; text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
+.yyc-mp-opt:hover:not(:disabled) { background: ${P.wash}; }
+.yyc-mp-opt.is-on { border-color: ${P.title}; background: ${P.wash}; }
+.yyc-mp-opt:focus-visible { outline: none; box-shadow: ${P.focus}; }
+.yyc-mp-opt:disabled { opacity: .6; cursor: not-allowed; }
+.yyc-mp-tile { flex: none; display: inline-grid; place-items: center; border-radius: 12px; border: 1.5px solid ${P.lineDark}; color: ${P.sub}; background: transparent; }
+.yyc-mp-opt.is-on .yyc-mp-tile { color: ${P.title}; border-color: ${P.title}; }
+.yyc-mp-opt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.yyc-mp-opt-name { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; font-size: 14.5px; font-weight: 750; }
+.yyc-mp-nm { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.yyc-mp-google { display: inline-flex; color: ${P.goldText}; cursor: help; }
+.yyc-mp-tag { display: inline-flex; align-items: center; padding: 0 8px; border-radius: 999px; border: 1px solid ${P.title}; color: ${P.title}; font-size: 11px; font-weight: 600; letter-spacing: .02em; line-height: 18px; white-space: nowrap; }
+.yyc-mp-opt-desc { font-size: 12.5px; line-height: 1.35; color: ${P.sub}; }
+.yyc-mp-state { font-size: 11.5px; font-weight: 700; color: ${P.redText}; }
+.yyc-mp-tick { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid ${P.lineDark}; display: grid; place-items: center; color: transparent; }
+.yyc-mp-opt.is-on .yyc-mp-tick { background: ${P.title}; border-color: ${P.title}; color: ${P.card}; }
+.yyc-mp-foot { display: flex; justify-content: flex-end; margin: 8px 2px 0; }
+.yyc-mp-manage { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 6px; border: 0; background: none; color: ${P.brandText}; font-family: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.yyc-mp-bd { align-items: flex-end; padding: 0; }
+.yyc-mp-sheet-box { width: 100%; max-width: 520px; }
+.yyc-mp-sheet { box-sizing: border-box; width: 100%; max-height: 86vh; max-height: 86dvh; display: flex; flex-direction: column; padding: 8px 14px calc(16px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: ${P.card}; box-shadow: ${P.s3}; text-align: left; animation: yycFadeUp .2s ease-out; }
+.yyc-mp-sheet .yyc-mp-list { max-height: none; flex: 1 1 auto; min-height: 0; }
+.yyc-mp-sheet .yyc-mp-opt { padding: 12px 10px; min-height: 56px; }
+.yyc-mp-grab { width: 42px; height: 5px; border-radius: 9px; background: ${P.lineDark}; margin: 2px auto 10px; }
+.yyc-mp-res { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 650; }
+.yyc-mp-res.is-ok { color: ${P.greenText}; }
+.yyc-mp-res.is-bad { color: ${P.redText}; }
+.yyc-mp-problem { margin-top: 10px; font-size: 12.5px; font-weight: 650; color: ${P.redText}; line-height: 1.45; }
+.yyc-mp-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+.yyc-mp-confirm { flex: 1; padding: 12px 14px; border-radius: 10px; background: ${P.wash}; border: 1px solid ${P.line}; }
+.yyc-mp-ask { font-size: 13px; line-height: 1.5; color: ${P.ink}; }
+@media (max-width: 400px) { .yyc-mp-actions { flex-direction: column-reverse; } .yyc-mp-actions > button { width: 100%; justify-content: center; } }
+/* the title and Clear chat share one row on every small screen; once a chat is long the whole head sticks under the top bar */
+.yyc-clear-ic { display: none; }
+.yyc-clear-slot-wrap { display: block; min-width: 44px; min-height: 44px; flex: none; } /* always there, so the head is the same height with or without the button and the title does not move when the first message arrives */
+@media (max-width: 899px) {
+  .yyc-ask-head { flex-wrap: nowrap; gap: 10px; }
+  .yyc-ask-head > div:first-child { flex: 1 1 auto; min-width: 0; }
+  .yyc-chat-head-tools { width: auto; flex: none; justify-content: flex-end; flex-wrap: nowrap; }
+  /* the title never moves; only the Clear chat button follows the reader once the title has scrolled away */
+  .yyc-clear-btn.is-floating { position: fixed; top: calc(var(--yyc-topbar-h, 66px) + 10px); right: 14px; z-index: 25; width: 44px; height: 44px; padding: 0 !important; justify-content: center; background: ${P.card}; box-shadow: ${P.s2}; animation: yyc-clear-in .18s ease-out; }
+  .yyc-clear-btn.is-floating .yyc-clear-ic { display: block; }
+  .yyc-clear-btn.is-floating .yyc-clear-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@keyframes yyc-clear-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .yyc-clear-btn.is-floating { animation: none; } }
+@media (max-width: 599px) {
+  .yyc-clear-btn { width: 44px; height: 44px; padding: 0 !important; justify-content: center; }
+  .yyc-clear-btn .yyc-clear-ic { display: block; }
+  .yyc-clear-btn .yyc-clear-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* the tools sit on a second row wherever the bottom bar shows (up to 899px), so the box matches the layout around it: a thin line between the rows */
+@media (max-width: 899px) {
+  .yyc-composer { flex-wrap: wrap; gap: 6px; }
+  .yyc-composer .yyc-chat-input { order: 1; flex: 1 1 100%; padding: 6px 6px 8px; }
+  /* the first screen on a phone keeps the whole two-row box above the bottom bar */
+  .yyc-cmp-hr { order: 2; display: block; flex: 1 1 100%; height: 1px; margin: 0 4px; background: ${P.line}; }
+  .yyc-wsw { order: 3; }
+  .yyc-cmp-vr { display: none; }
+  .yyc-mp { order: 4; flex: 1 1 0; min-width: 0; display: flex; justify-content: flex-end; }
+  .yyc-composer .yyc-send { order: 5; }
+  .yyc-mp-chip { min-height: 44px; }
+  .yyc-ws { min-height: 44px; }
+}
+/* phone only */
+@media (max-width: 599px) {
+  .yyc-ask-empty { padding: 4px 6px !important; }
+  .yyc-ask-empty-ic { width: 44px !important; height: 44px !important; margin-bottom: 10px !important; }
+  .yyc-ask-empty-try { margin-top: 12px !important; }
+  .yyc-ws { padding: 0 10px 0 9px; font-size: 13px; gap: 6px; }
+  .yyc-ws-mini { display: none; }
+  .yyc-ws-tip { display: none; }
+  .yyc-mp-chip { font-size: 13px; padding: 4px 8px 4px 10px; gap: 6px; min-width: 0; }
+}
+/* not enough room (measured on the box itself, in one row or two): WebSearch keeps its icon and the model chip its icon and arrow, so the question line keeps its width.
+   The words stay for screen readers (the buttons carry their names) and in the hover tip. */
+.yyc-composer[data-ws="icon"] .yyc-ws .yyc-ws-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.yyc-composer[data-ws="icon"] .yyc-ws { padding: 0 11px; min-width: 44px; justify-content: center; gap: 0; }
+.yyc-composer[data-ws="icon"] .yyc-ws .yyc-ws-mini { display: none; }
+.yyc-composer[data-mp="icon"] .yyc-mp-chip-text { display: none; }
+.yyc-composer[data-mp="icon"] .yyc-mp-chip { padding: 4px 10px; gap: 4px; }
+`;
+
+/* The "WebSearch" switch is remembered per person in this browser (off until they switch it on). */
 const webKey = () => `yyc:web:v1:${(window.storage && window.storage.user && window.storage.user.id) || "local"}`;
 const readWebPref = () => { try { return localStorage.getItem(webKey()) === "1"; } catch { return false; } };
 const writeWebPref = (on) => { try { localStorage.setItem(webKey(), on ? "1" : "0"); } catch { /* a private window: it is just not remembered */ } };
@@ -55,7 +184,7 @@ const carriedCompany = (msgs) => {
 };
 const needsDisclaimer = (m) => m.role === "ai" && !m.greeting && ((!m.refused && !!m.text) || webWorked(m));
 
-export function ChatPanel({ t, lang, index, levers, openPreview, flash, msgs, setMsgs }) {
+export function ChatPanel({ t, lang, index, levers, openPreview, flash, msgs, setMsgs, setConfirm }) {
   const me = window.storage?.remote ? window.storage.user : null; // who is signed in: their avatar sits beside their questions
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -71,7 +200,8 @@ export function ChatPanel({ t, lang, index, levers, openPreview, flash, msgs, se
   const [sugg, setSugg] = useState(null);
   const [suggBusy, setSuggBusy] = useState(false);
   const scrollBoxRef = useRef(null); // the scrolling chat box
-  const [webOn, setWebOn] = useState(readWebPref); // the "Search online" switch
+  const [webOn, setWebOn] = useState(readWebPref); // the "WebSearch" switch
+  const models = useModels(flash); // the AI model the person writes with (see src/lib/useModels.js)
 
   useEffect(() => {
     if (index.length > 0 && window.innerWidth >= 900) {
@@ -251,6 +381,7 @@ export function ChatPanel({ t, lang, index, levers, openPreview, flash, msgs, se
       ...(isMore(question) ? { seenIds: alreadyGiven(before) } : {}),
       ...(regen ? { regenerate: true } : {}),
       ...(webActive ? { web: true } : {}), // only when the switch is on: otherwise nothing online is ever asked
+      ...(models.chosen ? { model: models.chosen } : {}), // the model this person picked; the server uses it only if it is on and set up, else the Recommended one
       ...(company ? { lastCompany: company } : {}),
     };
     if (!regen) setTaggedDocs([]);
@@ -324,6 +455,43 @@ export function ChatPanel({ t, lang, index, levers, openPreview, flash, msgs, se
   };
 
   const clearChat = () => { abortRef.current?.controller.abort("clear"); setMsgs([]); }; // an answer on its way is dropped too
+  const askClearChat = () => { // clearing is for good, so it asks first (the same question box as every other removal)
+    if (!setConfirm) { clearChat(); return; }
+    setConfirm({ title: t.clearChatTitle, message: t.clearChatMsg, confirmLabel: t.clearChat, onConfirm: clearChat });
+  };
+  const composerRef = useRef(null);
+  useEffect(() => { // when the box is too narrow to keep a roomy question line beside the buttons, the buttons shrink to their icons (one row: first WebSearch, then the model too)
+    const box = composerRef.current;
+    if (!box || typeof ResizeObserver === "undefined") return undefined;
+    const mq = window.matchMedia ? window.matchMedia("(max-width: 899px)") : null;
+    const apply = () => {
+      const w = box.getBoundingClientRect().width; const two = !!(mq && mq.matches);
+      const [wsAt, mpAt] = two ? [370, 300] : [760, 620]; // the widths below which each one goes to icon only
+      box.dataset.ws = w < wsAt ? "icon" : "full"; box.dataset.mp = w < mpAt ? "icon" : "full";
+    };
+    apply();
+    const ro = new ResizeObserver(apply); ro.observe(box);
+    if (mq && mq.addEventListener) mq.addEventListener("change", apply);
+    return () => { ro.disconnect(); if (mq && mq.removeEventListener) mq.removeEventListener("change", apply); };
+  }, []);
+  const headRef = useRef(null);
+  const [clearFloats, setClearFloats] = useState(false); // the title has scrolled out of view under the top bar (phones and tablets): the button follows the reader
+  useEffect(() => {
+    const head = headRef.current; const bar = document.querySelector(".yyc-topbar");
+    if (!head || !bar || typeof IntersectionObserver === "undefined") return undefined;
+    const top = Math.round(bar.getBoundingClientRect().height);
+    const io = new IntersectionObserver(([e]) => setClearFloats(!e.isIntersecting && e.boundingClientRect.top < top), { rootMargin: `-${top}px 0px 0px 0px`, threshold: 0 });
+    io.observe(head);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => { // the sticky head sits right under the top bar, whatever height that bar has on this screen
+    const bar = document.querySelector(".yyc-topbar"); const head = headRef.current;
+    if (!bar || !head || typeof ResizeObserver === "undefined") return undefined;
+    const apply = () => head.style.setProperty("--yyc-topbar-h", Math.max(0, Math.round(bar.getBoundingClientRect().height) - 1) + "px");
+    apply();
+    const ro = new ResizeObserver(apply); ro.observe(bar);
+    return () => ro.disconnect();
+  }, []);
 
   const lastAsked = msgs.findLastIndex((m) => m.role === "user");
   /* puts the last question back in the box, with the materials that were tagged with @, to be changed and sent again */
@@ -337,15 +505,15 @@ export function ChatPanel({ t, lang, index, levers, openPreview, flash, msgs, se
 
   return (
     <div style={{paddingBottom: 0, marginBottom: 0}}>
-      <div className="yyc-section-head">
+      <style>{COMPOSER_STYLES}</style>
+      <div ref={headRef} className="yyc-section-head yyc-ask-head">
         <div>
           <h1 className="yyc-section-title">{t.tabs.chat}</h1>
         </div>
         <div className="yyc-chat-head-tools">
-          {window.db?.aiModelGet && window.storage?.user?.isAdmin && <ModelPicker flash={flash} />}
-          {msgs.length > 0 && (
-            <button className="yyc-btn-secondary" onClick={clearChat} style={{ padding: "8px 14px" }}>{t.clearChat}</button>
-          )}
+          <span className="yyc-clear-slot-wrap">
+            {msgs.length > 0 && <button type="button" className={`yyc-btn-secondary yyc-clear-btn${clearFloats ? " is-floating" : ""}`} onClick={askClearChat} aria-label={t.clearChat} title={t.clearChat} style={{ padding: "8px 14px" }}><Icon name="trash" size={16} className="yyc-clear-ic" /><span className="yyc-clear-label">{t.clearChat}</span></button>}
+          </span>
         </div>
       </div>
 
@@ -356,14 +524,14 @@ export function ChatPanel({ t, lang, index, levers, openPreview, flash, msgs, se
       <div className="yyc-chat-wrap">
         <div className="yyc-chat-scroll" ref={scrollBoxRef}>
           {msgs.length === 0 ? (
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "center", minHeight: "100%", flexShrink: 0, color: P.faint, textAlign: "left", padding: 20 }}>
-              <div style={{ width: 60, height: 60, flexShrink: 0, borderRadius: 18, background: P.brandSoft, color: P.brandText, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 16 }}>
+            <div className="yyc-ask-empty" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "center", minHeight: "100%", flexShrink: 0, color: P.faint, textAlign: "left", padding: 20 }}>
+              <div className="yyc-ask-empty-ic" style={{ width: 60, height: 60, flexShrink: 0, borderRadius: 18, background: P.brandSoft, color: P.brandText, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 16 }}>
                 <Icon name="brain" size={26} />
               </div>
               <div style={{ fontSize: 15, fontWeight: 700, color: P.ink, marginBottom: 6 }}>Ask the Brain</div>
               <div style={{ fontSize: 13, maxWidth: 380, lineHeight: 1.55 }}>{t.chatIntro}</div>
               {index.length > 0 && (suggBusy || (sugg && (sugg[lang] || []).length > 0)) && (
-                <div style={{ marginTop: 20, width: "100%" }}>
+                <div className="yyc-ask-empty-try" style={{ marginTop: 20, width: "100%" }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: P.faint, textTransform: "uppercase", letterSpacing: ".06em", marginBottom: 2 }}>
                     {t.tryAsking}
                   </div>
@@ -511,28 +679,35 @@ export function ChatPanel({ t, lang, index, levers, openPreview, flash, msgs, se
               )}
             </div>
           )}
-          <div className="yyc-web-row">
-            <label className={`yyc-web-switch ${webAvailable ? "" : "is-disabled"}`}>
-              <input type="checkbox" role="switch" checked={webActive} disabled={!webAvailable} onChange={(e) => flipWeb(e.target.checked)} />
-              <span className="yyc-web-track" aria-hidden="true" />
-              <span className="yyc-web-text">{t.webSwitch}</span>
-            </label>
-            <span className="yyc-web-hint">{webAvailable ? t.webSwitchHint : hosted ? t.webSwitchNotOn : t.webSwitchNeedsServer}</span>
+          {webActive && <div className="yyc-web-note" role="status"><Icon name="globe" size={13} /> {t.webSwitchPhoneNote}</div>}
+          <div className="yyc-composer" ref={composerRef}>
+            <span className="yyc-wsw">
+              <button type="button" className="yyc-ws" role="switch" aria-checked={webActive} aria-disabled={!webAvailable} aria-describedby="yyc-ws-tip" onClick={() => { if (webAvailable) flipWeb(!webActive); }}
+                onKeyDown={(e) => { if (e.key === "Escape") { const tip = document.getElementById("yyc-ws-tip"); if (tip) { tip.classList.add("is-hidden"); setTimeout(() => tip.classList.remove("is-hidden"), 1200); } } }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8" /><path d="M3 11h16M11 3c2.8 2.5 2.8 13.5 0 16M11 3c-2.8 2.5-2.8 13.5 0 16" /><circle className="yyc-ws-lens" cx="18" cy="18" r="3.6" strokeWidth="2" /><path d="M20.6 20.6l1.9 1.9" strokeWidth="2.2" /></svg>
+                <span className="yyc-ws-name">{t.webSwitch}</span>
+                <span className="yyc-ws-mini" aria-hidden="true" />
+              </button>
+              <span id="yyc-ws-tip" role="tooltip" className="yyc-ws-tip">{webAvailable ? t.webSwitchHint : hosted ? t.webSwitchNotOn : t.webSwitchNeedsServer}</span>
+            </span>
+            <span className="yyc-cmp-vr" aria-hidden="true" />
+            <input
+              ref={inputElRef}
+              value={q} onChange={(e) => onQChange(e.target.value)} onKeyDown={onInputKeyDown}
+              placeholder={t.chatPh} disabled={index.length === 0} className="yyc-chat-input" aria-label={t.chatPh}
+            />
+            <span className="yyc-cmp-hr" aria-hidden="true" />
+            <ModelPicker models={models} flash={flash} />
+            {busy ? (
+              <button key="stop" type="button" className="yyc-btn-primary yyc-iconify yyc-send yyc-stop" onClick={stopAsk} title={t.stopAsk} style={{ padding: "11px 22px" }}>
+                <span className="yyc-send-icon yyc-stop-icon" aria-hidden="true" /><span className="yyc-btn-label">{t.stopAsk}</span>
+              </button>
+            ) : (
+              <button key="send" className="yyc-btn-primary yyc-iconify yyc-send" onClick={send} disabled={!q.trim() || index.length === 0} title={t.send} style={{ padding: "11px 22px" }}>
+                <Icon name="arrowRight" size={17} className="yyc-send-icon" /><span className="yyc-btn-label">{t.send}</span>
+              </button>
+            )}
           </div>
-          <input
-            ref={inputElRef}
-            value={q} onChange={(e) => onQChange(e.target.value)} onKeyDown={onInputKeyDown}
-            placeholder={t.chatPh} disabled={index.length === 0} className="yyc-chat-input"
-          />
-          {busy ? (
-            <button key="stop" type="button" className="yyc-btn-primary yyc-iconify yyc-send yyc-stop" onClick={stopAsk} title={t.stopAsk} style={{ padding: "11px 22px" }}>
-              <span className="yyc-send-icon yyc-stop-icon" aria-hidden="true" /><span className="yyc-btn-label">{t.stopAsk}</span>
-            </button>
-          ) : (
-            <button key="send" className="yyc-btn-primary yyc-iconify yyc-send" onClick={send} disabled={!q.trim() || index.length === 0} title={t.send} style={{ padding: "11px 22px" }}>
-              <Icon name="arrowRight" size={17} className="yyc-send-icon" /><span className="yyc-btn-label">{t.send}</span>
-            </button>
-          )}
         </div>
       </div>
     </div>

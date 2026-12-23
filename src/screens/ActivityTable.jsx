@@ -38,7 +38,7 @@ function trailDetail(e) {
     case "record_delete": return d.count > 1 ? `${plural(d.count, "strategy", "strategies")} removed from ${t}` : (d.doc_title ? `${t} (in ${d.doc_title})` : t);
     case "record_edit": case "record_restore": return d.doc_title ? `${t} (in ${d.doc_title})` : t;
     case "levers_change": case "levers_merge": return `${d.added || 0} added, ${d.removed || 0} removed`;
-    case "ai_model_change": return `${d.from || "?"} to ${d.to || "?"}${d.fallback_to ? `, fallback ${d.fallback_to}` : ", no fallback"}`;
+    case "ai_model_change": return `Recommended ${d.from || "?"} to ${d.to || "?"}${d.fallback_to ? `, fallback ${d.fallback_to}` : ", no fallback"}${Array.isArray(d.changes) && d.changes.length ? `; ${d.changes.join(", ")}` : ""}`;
     case "gap_clear": return "All logged questions";
     case "index_repair": return `${plural(d.fixed || 0, "material", "materials")} repaired${d.failed ? `, ${d.failed} could not be` : ""}`;
     case "web_search": return [t || "no company named", d.issue ? `(${d.issue})` : "", d.status && d.status !== "ok" ? `- ${d.status}` : ""].filter(Boolean).join(" "); // what was sent online: the company and the issue, never the question

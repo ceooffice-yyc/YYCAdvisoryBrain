@@ -276,8 +276,11 @@ create table if not exists public.account_events (
 create index if not exists account_events_at_idx on public.account_events (at desc);
 alter table public.account_events enable row level security;    -- no policies: only the server (service-role key) can read or write
 
--- app_settings holds the few settings an admin changes inside the app. Today: "ask_model", the AI model(s) that write the answers of Ask the Brain
--- ({ "primary": "gpt-oss-120b", "fallback": null }). The server reads it at the start of every message; with no row, or if it cannot be read, gpt-oss-120b is used. Safe to run again.
+-- app_settings holds the few settings an admin or a person changes inside the app. Keys used today:
+--   "ask_model"       the Phase 5 choice ({ "primary": "gpt-oss-120b", "fallback": null }); still read as the starting point of the list below
+--   "ai_catalog"      the list of AI models of Ask the Brain: { "models": [...], "recommended": "<id>", "fallback": "<id>" | null }
+--   "ai_pref:<id>"    one person's own model choice: { "model": "<id>" }
+-- The server reads them at the start of every message; with no row, or if they cannot be read, the three built-in models are used and GPT-OSS 120B answers. Safe to run again.
 create table if not exists public.app_settings (
   key         text primary key,
   value       jsonb not null,

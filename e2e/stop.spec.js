@@ -74,6 +74,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 667 }]) 
 
     await ask(page, 'fourth question');
     await page.getByRole('button', { name: 'Clear chat' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Clear chat' }).click(); // it asks first
     await expect(page.locator('.yyc-msg-row')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeVisible();
   });

@@ -246,16 +246,25 @@ Without the shared database (local mode) the very same pipeline runs inside the 
 
 **Habit that keeps the chatbot good:** whenever a real question goes wrong, add it to `eval/golden.json` (with the documents that should answer it), then fix, then run `npm run eval`.
 
-## Choosing the AI model (admins)
+## Choosing the AI model (everyone) and managing the list (admins)
 
-An admin sees a **Model** chip at the top right of Ask the Brain, beside Clear chat. It opens a panel to choose the model that writes the answers and, if wanted, a fallback:
+Everyone who is signed in sees a **model chip** inside the question box of Ask the Brain, just left of **Ask / Stop** (on a phone it is in the bottom row of the box). It opens a list of the models the admin switched on (a popover above the chip, or a bottom sheet on a phone). Closing: **Escape**, the close button, picking a model, or a click or tap anywhere outside.
 
-- **GPT-OSS 120B** and **Qwen 3.8 27B** run on Groq (the `GROQ_API_KEY` variables); **Gemini 3.5 Flash-Lite** runs on Google (`GEMINI_API_KEY`). A model whose key is missing is greyed out. The list is fixed in `server/ask/models.js`: nothing else can be chosen.
-- **Test** makes one real call to each chosen model; **Save** tests them again, asks for a confirmation (the choice applies to everyone) and only then saves. A model that fails the test cannot be saved.
-- The choice is read again at the start of **every message**, so a change reaches the next message and never changes an answer already being written. If the main model cannot answer (a rate limit or an error), the fallback answers that one message and the main model is tried again for the next.
-- Each answer's "How this answer was made" says which model wrote it, the ask log keeps it in the trace, and each change is on the Activity trail.
-- Without a saved choice (or if it cannot be read) the answer is written by GPT-OSS 120B, as before. Material extraction, embeddings and online research are not affected.
-- **One-time setup:** run the `app_settings` part of `supabase/schema.sql` in the Supabase SQL editor (it is safe to run again). Until then the screen still works on the default model, and Save says what to run.
+- **Recommended** is a small tag on one model, not a choice of its own. A person who never chose gets that model, and follows it when the admin moves the tag. Picking another model is **remembered on the server for that person**; picking the tagged one again goes back to following it. With only one model switched on, people see no picker.
+- Each row is a plain line icon, the model name and one short line (for example "Steady, everyday answers"). A model that sends library passages to Google shows a small globe.
+- **The server never trusts the browser.** Each message names the model wanted; it is used only if it is in the list, switched on and its key is set up on the server. Otherwise the Recommended model answers. It is read again at the start of **every message**, so a change reaches the next message and never touches an answer already being written. If the chosen model cannot answer (a rate limit or an error), the admin's **fallback** answers that one message and the chosen model is tried again for the next.
+- If the list cannot be read at all, the picker is simply hidden and GPT-OSS 120B (the built-in default) answers, as before.
+- Each answer's "How this answer was made" says which model wrote it (and if the fallback did), the ask log keeps it in the trace, and each admin change is on the Activity trail.
+
+**Manage models (admins only):** the picker has a **Manage models…** link that opens a large window.
+
+- A table (cards on a phone) with a switch for each model, the **Recommended** and **Fallback** choices, the price per 1M tokens, a **Test** button and **Edit** (name, one line, prices). The Recommended and the fallback must be different models, both must be switched on, and at least one model is always on.
+- **Add a model** (Groq or Gemini only): model ID, name, one line, prices. It must pass the **Test** (one real call) before it can be added, and it is added **switched off**. It is switched on later, and the server tests it again on Save. A model whose key is missing on the server is shown as such and cannot be switched on. No keys are typed in the website: the keys stay in `.env` and Vercel.
+- **Save** asks for a confirmation (it applies to everyone). Models are never deleted, so past answers keep their names.
+- The list is stored in the existing `app_settings` table (key `ai_catalog`; each person's choice is `ai_pref:<user id>`), so **no new database step** is needed beyond the one-time `app_settings` part of `supabase/schema.sql` (safe to run again). Until then the screen works on the three built-in models and Save says what to run.
+- The three built-in models: **GPT-OSS 120B** and **Qwen 3.8 27B** on Groq (the `GROQ_API_KEY` variables) and **Gemini 3.5 Flash-Lite** on Google (`GEMINI_API_KEY`). Material extraction, embeddings and online research are not affected.
+
+**WebSearch** (the switch for online research) is a pill with an icon inside the question box, left of the question. Hover or focus it to read what it does; on a phone a one-line note shows while it is on.
 
 ## Deploy to Vercel
 

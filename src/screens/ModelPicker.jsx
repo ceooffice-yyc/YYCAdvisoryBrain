@@ -1,113 +1,126 @@
-// The AI model of Ask the Brain: an admin-only chip at the top right of the screen (beside Clear chat) that opens a small panel to choose the main model and a fallback.
-// The choice is shared by EVERY user and is read again at the start of each message (server/ask/models.js), so a change never touches an answer that is being written.
-// Nothing is saved until the models pass a real test (the server runs it again on Save) and the admin confirms.
-import { useEffect, useId, useRef, useState } from "react";
+// The AI model chip in the question box of Ask the Brain, left of Ask / Stop. Every signed-in person can use it: it opens a list of the models the admin switched on
+// (a popover on a computer, a bottom sheet on a phone). The model marked "Recommended" is what a person gets until they choose another. The choice applies from the next
+// message and is remembered on the server. Admins also see "Manage models…", which opens the list editor (downloaded only then).
+// Closing: Escape, the close button, picking a model, or a click or tap anywhere outside.
+import { Component, Suspense, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "../ui/Icon.jsx";
-import { BusyMark } from "../ui/BusyMark.jsx";
+import { ModelIcon } from "../ui/ModelIcon.jsx";
+import { lazyScreen } from "../lazyScreen.js";
 
-export function ModelPicker({ flash }) {
-  const [state, setState] = useState(null); // { choice, models } from the server (null while loading or when it cannot be read)
+const ManageModelsModal = lazyScreen(() => import("./ManageModelsModal.jsx"), "ManageModelsModal");
+
+/* if the editor cannot be downloaded the picker must not break: say so and close it */
+class EditorGuard extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onFail(); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
+const SHEET_QUERY = "(max-width: 599px)";
+const isSheet = () => !!(window.matchMedia && window.matchMedia(SHEET_QUERY).matches);
+
+export function ModelPicker({ models, flash }) {
+  const { data, chosen, effective, choose, reload } = models;
   const [open, setOpen] = useState(false);
-  const [primary, setPrimary] = useState("");
-  const [fallback, setFallback] = useState("");
-  const [tests, setTests] = useState({}); // model id -> { ok, ms, error } | "running"
-  const [confirming, setConfirming] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState("");
+  const [sheet, setSheet] = useState(isSheet);
+  const [manage, setManage] = useState(false);
   const wrap = useRef(null);
-  const btn = useRef(null);
+  const chip = useRef(null);
+  const list = useRef(null);
   const titleId = useId();
 
-  const adopt = (out) => { if (!out || !out.choice || !Array.isArray(out.models)) return; setState(out); setPrimary(out.choice.primary); setFallback(out.choice.fallback || ""); };
   useEffect(() => {
-    let on = true;
-    window.db.aiModelGet().then((out) => { if (on) adopt(out); }).catch(() => {});
-    return () => { on = false; };
+    if (!window.matchMedia) return undefined;
+    const mq = window.matchMedia(SHEET_QUERY);
+    const on = () => setSheet(mq.matches);
+    mq.addEventListener ? mq.addEventListener("change", on) : mq.addListener(on);
+    return () => { mq.removeEventListener ? mq.removeEventListener("change", on) : mq.removeListener(on); };
   }, []);
 
-  const close = (back = true) => { setOpen(false); setConfirming(false); setProblem(""); if (back) btn.current?.focus(); };
+  const close = (back = true) => { setOpen(false); if (back) chip.current?.focus(); };
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
-    const onDown = (e) => { if (wrap.current && !wrap.current.contains(e.target)) close(false); };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("mousedown", onDown);
-    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onDown); };
+    // a click or tap anywhere outside the picker closes it (on a phone the dimmed area behind the sheet counts as outside)
+    const onDown = (e) => { if (wrap.current && !wrap.current.contains(e.target) && !(e.target.closest && e.target.closest(".yyc-mp-sheet"))) close(false); };
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", onDown, true);
+    return () => { document.removeEventListener("keydown", onKey, true); document.removeEventListener("pointerdown", onDown, true); };
   }, [open]);
+  useEffect(() => { if (open) { const el = list.current && (list.current.querySelector('[aria-checked="true"]:not([disabled])') || list.current.querySelector("button:not([disabled])")); el?.focus(); } }, [open]);
 
-  if (!state) return null;
-  const label = (id) => (state.models.find((m) => m.id === id) || {}).label || id;
-  const current = label(state.choice.primary);
-  const same = primary && primary === fallback;
-  const unchanged = primary === state.choice.primary && (fallback || "") === (state.choice.fallback || "");
+  if (!data || !effective) return null;
+  const admin = !!data.canManage;
+  if (!admin && data.models.length < 2) return null; // one model: nothing to choose (the answer note still names it)
 
-  const runTest = async (id) => {
-    setTests((t) => ({ ...t, [id]: "running" }));
-    try { const r = await window.db.aiModelTest(id); setTests((t) => ({ ...t, [id]: r })); }
-    catch (e) { setTests((t) => ({ ...t, [id]: { ok: false, error: e.message || "the test could not run" } })); }
-  };
-  const testAll = () => { setProblem(""); [primary, fallback].filter(Boolean).forEach(runTest); };
-  const save = async () => {
-    setSaving(true); setProblem("");
-    try {
-      adopt(await window.db.aiModelSet(primary, fallback || null));
-      setTests({}); close();
-      flash && flash(`Ask the Brain now answers with ${label(primary)}, from the next message.`);
-    } catch (e) { setProblem(e.message || "The setting could not be saved."); setConfirming(false); }
-    setSaving(false);
+  const pick = (m) => { if (m.ready === false) return; choose(m.id); close(); if (flash) flash(`${m.label} will write your next answers${m.id === data.recommended ? " (the recommended one)" : ""}.`); };
+  const onListKey = (e) => {
+    if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    const items = [...list.current.querySelectorAll("button:not([disabled])")];
+    const at = items.indexOf(document.activeElement);
+    if (at < 0 || !items.length) return;
+    e.preventDefault();
+    const next = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (at + (e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : items.length - 1)) % items.length;
+    items[next].focus();
   };
 
-  const Result = ({ id }) => {
-    const r = tests[id];
-    if (!id || !r) return null;
-    if (r === "running") return <span className="yyc-mp-res" role="status"><BusyMark /> Testing…</span>;
-    return r.ok
-      ? <span className="yyc-mp-res is-ok" role="status"><Icon name="checkCircle" size={13} /> Works ({(r.ms / 1000).toFixed(1)} s)</span>
-      : <span className="yyc-mp-res is-bad" role="status"><Icon name="alert" size={13} /> Failed: {r.error}</span>;
-  };
+  const selectedId = chosen || data.recommended;
+  const panel = (
+    <div className={sheet ? "yyc-mp-sheet" : "yyc-mp-pop"} role="dialog" aria-modal={sheet ? "true" : undefined} aria-labelledby={titleId} id={`${titleId}-panel`}>
+      {sheet && <div className="yyc-mp-grab" aria-hidden="true" />}
+      <div className="yyc-mp-head">
+        <div>
+          <div id={titleId} className="yyc-mp-title">Model</div>
+          <div className="yyc-mp-sub">Used from your next message.</div>
+        </div>
+        <button type="button" className="yyc-icon-btn" onClick={() => close()} aria-label="Close"><Icon name="close" size={13} /></button>
+      </div>
+      <div className="yyc-mp-list" role="radiogroup" aria-label="Model" ref={list} onKeyDown={onListKey}>
+        {data.models.map((m) => {
+          const on = m.id === selectedId;
+          const off = m.ready === false;
+          return (
+            <button key={m.id} type="button" role="radio" aria-checked={on} disabled={off} tabIndex={on ? 0 : -1} className={`yyc-mp-opt${on ? " is-on" : ""}`} onClick={() => pick(m)}>
+              <ModelIcon model={m} size={20} framed />
+              <span className="yyc-mp-opt-text">
+                <span className="yyc-mp-opt-name">
+                  <span className="yyc-mp-nm">{m.label}{m.google && <span className="yyc-mp-google" title="Library passages are sent to Google" role="img" aria-label="Sent to Google"><Icon name="globe" size={12} /></span>}</span>
+                  {m.id === data.recommended && <span className="yyc-mp-tag">Recommended</span>}
+                </span>
+                {m.desc && <span className="yyc-mp-opt-desc">{m.desc}</span>}
+                {off && <span className="yyc-mp-state">Not set up on the server</span>}
+              </span>
+              <span className="yyc-mp-tick" aria-hidden="true"><Icon name="check" size={12} stroke={3} /></span>
+            </button>
+          );
+        })}
+      </div>
+      {admin && (
+        <div className="yyc-mp-foot">
+          <button type="button" className="yyc-mp-manage" onClick={() => { setOpen(false); setManage(true); }}><Icon name="sliders" size={14} /> Manage models…</button>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className="yyc-mp" ref={wrap}>
-      <button ref={btn} type="button" className="yyc-mp-chip" aria-haspopup="dialog" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))}>
-        <Icon name="sliders" size={14} />
-        <span className="yyc-mp-chip-text"><span className="yyc-mp-chip-k">Model</span> {current}</span>
+      <button ref={chip} type="button" className="yyc-mp-chip" title={effective.label} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? `${titleId}-panel` : undefined}
+        aria-label={`AI model: ${effective.label}${effective.id === data.recommended ? ", recommended" : ""}. Change`} onClick={() => (open ? close() : setOpen(true))}>
+        <ModelIcon model={effective} size={16} />
+        <span className="yyc-mp-chip-text">{effective.label}</span>
+        <span className="yyc-mp-chev" aria-hidden="true"><Icon name="chevronDown" size={15} stroke={2.2} /></span>
       </button>
-      {open && (
-        <div className="yyc-mp-panel" role="dialog" aria-labelledby={titleId}>
-          <div id={titleId} className="yyc-mp-title">AI model for Ask the Brain</div>
-          <p className="yyc-mp-note">This changes the answers for everyone, from the next message. A message already being written keeps its model.</p>
-
-          <label className="yyc-mp-label" htmlFor="mp-primary">Main model</label>
-          <select id="mp-primary" className="yyc-input" value={primary} onChange={(e) => { setPrimary(e.target.value); setConfirming(false); setProblem(""); if (e.target.value === fallback) setFallback(""); }}>
-            {state.models.map((m) => <option key={m.id} value={m.id} disabled={!m.ready}>{m.label} ({m.via}){m.ready ? "" : " - not set up"}</option>)}
-          </select>
-          <div className="yyc-mp-line"><Result id={primary} /></div>
-
-          <label className="yyc-mp-label" htmlFor="mp-fallback">Fallback model</label>
-          <div id="mp-fallback-hint" className="yyc-mp-opt">Used for one message, if the main model cannot answer it.</div>
-          <select id="mp-fallback" aria-describedby="mp-fallback-hint" className="yyc-input" value={fallback} onChange={(e) => { setFallback(e.target.value); setConfirming(false); setProblem(""); }}>
-            <option value="">None</option>
-            {state.models.filter((m) => m.id !== primary).map((m) => <option key={m.id} value={m.id} disabled={!m.ready}>{m.label} ({m.via}){m.ready ? "" : " - not set up"}</option>)}
-          </select>
-          <div className="yyc-mp-line"><Result id={fallback} /></div>
-
-          {problem && <div className="yyc-mp-problem" role="alert">{problem}</div>}
-          {confirming ? (
-            <div className="yyc-mp-confirm" role="group" aria-label="Confirm the change">
-              <div className="yyc-mp-ask">Change the model for all users to <b>{label(primary)}</b>{fallback ? <>, with <b>{label(fallback)}</b> as fallback</> : null}?</div>
-              <div className="yyc-mp-actions">
-                <button type="button" className="yyc-btn-secondary" onClick={() => setConfirming(false)} disabled={saving}>Cancel</button>
-                <button type="button" className="yyc-btn-primary" onClick={save} disabled={saving} aria-busy={saving}><span className="yyc-stable"><span className={saving ? "is-off" : ""}>Yes, change it</span><span className={"yyc-stable-busy" + (saving ? "" : " is-off")}><BusyMark />Saving…</span></span></button>
-              </div>
-            </div>
-          ) : (
-            <div className="yyc-mp-actions">
-              <button type="button" className="yyc-btn-secondary" onClick={testAll} disabled={same || Object.values(tests).includes("running")}>Test</button>
-              <button type="button" className="yyc-btn-primary" onClick={() => setConfirming(true)} disabled={same || unchanged}>Save…</button>
-            </div>
-          )}
-          {same && <div className="yyc-mp-problem" role="alert">The fallback must be a different model from the main one.</div>}
-        </div>
+      {open && !sheet && panel}
+      {open && sheet && createPortal(<div className="yyc-modal-backdrop yyc-mp-bd" onClick={() => close()}><div onClick={(e) => e.stopPropagation()} className="yyc-mp-sheet-box">{panel}</div></div>, document.body)}
+      {manage && (
+        <EditorGuard onFail={() => { setManage(false); if (flash) flash("The model list could not be opened. Check your connection and try again.", "error"); }}>
+          <Suspense fallback={null}>
+            <ManageModelsModal flash={flash} onClose={() => { setManage(false); chip.current?.focus(); }} onSaved={reload} />
+          </Suspense>
+        </EditorGuard>
       )}
     </div>
   );

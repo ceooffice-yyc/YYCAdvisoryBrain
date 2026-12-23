@@ -452,6 +452,7 @@ export default function App() {
                       flash={flash}
                       msgs={chatMsgs}
                       setMsgs={setChatMsgs}
+                      setConfirm={setConfirm}
                     />
                   )}
                   {tab === "explorer" && (

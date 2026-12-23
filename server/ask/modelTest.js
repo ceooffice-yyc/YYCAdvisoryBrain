@@ -23,11 +23,12 @@ export function plainReason(e) {
   return 'it could not be reached';
 }
 
-/* -> { ok, ms, error? } */
-export async function testModel(env, id, { make = makeLlm, now = Date.now } = {}) {
+/* what: a built-in model id, or { provider, model } for a model that is not saved yet (the admin's "Add a model" form).  -> { ok, ms, error? } */
+export async function testModel(env, what, { make = makeLlm, now = Date.now } = {}) {
   const t0 = now();
   try {
-    const llm = make({ env, choice: { primary: id, fallback: null } }); // no fallback: the test must show THIS model, not the one that covers for it
+    const cand = what && typeof what === 'object' ? { id: '__test', provider: what.provider, model: what.model, label: what.model } : null;
+    const llm = make({ env, choice: { primary: cand ? cand.id : what, fallback: null }, ...(cand ? { catalog: [cand] } : {}) }); // no fallback: the test must show THIS model, not the one that covers for it
     const out = await llm.json(PROMPT, { maxTokens: 300, retries: 0, expectedOutput: 60, waitOnLimit: false });
     const answer = out && typeof out.answer === 'string' ? out.answer : '';
     if (!answer) return { ok: false, ms: now() - t0, error: 'it did not return the JSON that was asked for' };

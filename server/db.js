@@ -24,6 +24,7 @@ import { authConfigured, authenticate, clearAuthCache } from './auth.js';
 import * as acct from './accounts.js';
 import { webEnabled } from './ask/web.js';
 import * as askModels from './ask/models.js';
+import * as askCatalog from './ask/catalog.js';
 import { testModel } from './ask/modelTest.js';
 import { cleanDocHtml, cleanerReady } from './sanitize.js';
 import { fitHtml } from './htmlCheck.js';
@@ -421,22 +422,36 @@ const OPS = {
       return { log: a.filter === 'figures' ? rows.filter((r) => Array.isArray(r.unsupported) && r.unsupported.length).slice(0, limit) : rows };
     },
   },
-  // ── the AI model of Ask the Brain (admin only; see server/ask/models.js) ──
-  ai_model_get: { level: 'admin', run: async ({ sb, env }) => askModels.describeChoice(sb, env) },
-  ai_model_test: { // one real call to one model; saves nothing
+  // ── the AI models of Ask the Brain (see server/ask/catalog.js): everyone picks one, admins keep the list ──
+  ai_model_get: { // what the picker shows: the models that are on (and, for an admin, also those not set up), which is Recommended, and this person's own choice
+    level: 'user',
+    run: async ({ sb, env, user }) => askCatalog.userView(sb, env, user),
+  },
+  ai_model_pref_set: { // this person's choice; null goes back to Recommended
+    level: 'user',
+    run: async ({ sb, env, user }, a) => { try { return await askCatalog.setPref(sb, user, a.model, env); } catch (e) { if (e instanceof askCatalog.CatalogError) throw new HttpError(e.status, e.message); throw e; } },
+  },
+  ai_model_admin_get: { level: 'admin', run: async ({ sb, env }) => askCatalog.adminView(sb, env) },
+  ai_model_test: { // one real call to one model (a saved one by id, or one that is being added by provider and model); saves nothing
     level: 'admin',
-    run: async ({ env }, a) => {
-      const m = askModels.modelById(a.id);
-      if (!m) throw bad('Choose a model from the list.');
-      if (!askModels.providerReady(m, env)) return { ok: false, ms: 0, error: 'it is not set up on this server (its key is missing)' };
-      return testModel(env, m.id);
+    run: async ({ sb, env }, a) => {
+      let what;
+      if (a && typeof a.id === 'string' && a.id) {
+        const m = (await askCatalog.loadCatalog(sb)).models.find((x) => x.id === a.id);
+        if (!m) throw bad('Choose a model from the list.');
+        what = { provider: m.provider, model: m.model };
+      } else if (a && askCatalog.PROVIDERS.includes(String(a.provider || '').toLowerCase()) && typeof a.model === 'string' && /^[A-Za-z0-9][A-Za-z0-9._/:-]{0,99}$/.test(a.model)) {
+        what = { provider: String(a.provider).toLowerCase(), model: a.model };
+      } else throw bad('Give a model from the list, or a provider (Groq or Gemini) and a valid model ID.');
+      if (!askModels.providerReady({ provider: what.provider }, env)) return { ok: false, ms: 0, error: 'it is not set up on this server (its key is missing)' };
+      return testModel(env, what);
     },
   },
-  ai_model_set: { // the models are tested again here, so one that fails can never be saved
+  ai_model_save: { // the models that must be tested are tested again here, so one that fails can never be switched on
     level: 'admin',
     run: async ({ sb, env, user }, a) => {
-      try { await askModels.saveChoice(sb, user, a, { env, test: (id) => testModel(env, id) }); } catch (e) { if (e instanceof askModels.SettingError) throw new HttpError(e.status, e.message); throw e; }
-      return askModels.describeChoice(sb, env);
+      try { await askCatalog.saveCatalog(sb, user, a, { env, test: (what) => testModel(env, what) }); } catch (e) { if (e instanceof askCatalog.CatalogError) throw new HttpError(e.status, e.message); throw e; }
+      return askCatalog.adminView(sb, env);
     },
   },
   gap_list: {

@@ -214,7 +214,7 @@ export function LeverManagerModal({ t, config, setConfig, setConfirm, setAdminLo
             </>)}
             {isOthers && <div style={{ fontSize: 12, lineHeight: 1.5, color: P.sub, marginTop: 8 }}>"Others" catches every strategy that fits no other lever; its meaning is fixed, its name and sub-categories are editable.</div>}
             <MgrFooter>
-              <button className="yyc-btn-secondary" onClick={resetBuiltin}>Reset to original</button>
+              <button className="yyc-btn-secondary" onClick={() => setConfirm({ title: "Reset to the original lever?", message: "The name, definition and heading words you set for this lever go back to the built-in ones.", confirmLabel: "Reset", onConfirm: resetBuiltin })}>Reset to original</button>
               <button className="yyc-btn-primary" onClick={saveBuiltin}>Save lever</button>
             </MgrFooter>
           </>)}
@@ -231,7 +231,7 @@ export function LeverManagerModal({ t, config, setConfig, setConfirm, setAdminLo
               <MgrFooter>
                 {customSubs.some((c) => c.id === subId)
                   ? <button className="yyc-btn-secondary" onClick={deleteSub}>Delete</button>
-                  : <button className="yyc-btn-secondary" onClick={resetSub}>Reset to original</button>}
+                  : <button className="yyc-btn-secondary" onClick={() => setConfirm({ title: "Reset to the original sub-category?", message: "The name and definition you set for this sub-category go back to the built-in ones.", confirmLabel: "Reset", onConfirm: resetSub })}>Reset to original</button>}
                 <button className="yyc-btn-primary" onClick={saveSub}>Save sub-category</button>
               </MgrFooter>
             </MgrSection>

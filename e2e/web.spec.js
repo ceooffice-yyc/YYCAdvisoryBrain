@@ -26,7 +26,7 @@ async function openAsk(page) {
   await expect(page.getByPlaceholder(/Ask anything/)).toBeVisible({ timeout: 15_000 });
 }
 const send = async (page, q) => { await page.getByPlaceholder(/Ask anything/).fill(q); await page.getByRole('button', { name: 'Ask', exact: true }).click(); };
-const switchOf = (page) => page.getByRole('switch', { name: 'Search online' });
+const switchOf = (page) => page.getByRole('switch', { name: 'WebSearch' });
 /* answers /api/ask with whatever `reply(body)` returns, and records every request body */
 async function fakeAsk(page, reply, delayMs = 0) {
   const bodies = [];
@@ -66,6 +66,7 @@ test('WEB-01 the switch is off by default, keyboard operable, remembered, and di
   await signedInAs(off, { web: false });
   await openAsk(off);
   await expect(switchOf(off)).toBeDisabled();
+  await switchOf(off).hover(); // the reason is in the hover / focus description
   await expect(off.getByText('Online research is not switched on for this server')).toBeVisible();
   await ctx2.close();
 
@@ -75,6 +76,7 @@ test('WEB-01 the switch is off by default, keyboard operable, remembered, and di
   await seed(local);
   await openAsk(local);
   await expect(switchOf(local)).toBeDisabled();
+  await switchOf(local).hover();
   await expect(local.getByText('Online research needs the shared server')).toBeVisible();
   await ctx3.close();
 });
